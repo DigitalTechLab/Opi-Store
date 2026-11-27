@@ -690,13 +690,32 @@ closeAadsBanner.addEventListener('click', () => {
 
 aadsRefreshInterval = window.setInterval(refreshAadsBanner, 30000);
 
+const backgroundGlow = document.querySelector('.background-glow');
+const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+let glowScrollFrame;
+
+if (backgroundGlow && !prefersReducedMotion.matches) {
+  window.addEventListener('scroll', () => {
+    if (glowScrollFrame) return;
+    glowScrollFrame = window.requestAnimationFrame(() => {
+      const offset = Math.min(window.scrollY * 0.035, 90);
+      backgroundGlow.style.setProperty('--scroll-offset', `${offset}px`);
+      glowScrollFrame = null;
+    });
+  }, { passive: true });
+}
+
 $('open-create-post-btn-page').addEventListener('click', () => openPage(createPostPage));
 $('close-post-detail').addEventListener('click', () => closePage(postDetailPage));
 $('close-create-post').addEventListener('click', () => closePage(createPostPage));
 createPostForm.addEventListener('submit', submitPost);
 document.querySelectorAll('.site-nav-link').forEach((link) => {
   link.addEventListener('click', (event) => {
-    if (link.getAttribute('href') === '#posts-page') {
+    const switchingToPosts = link.getAttribute('href') === '#posts-page';
+    const wasOnPosts = document.body.classList.contains('posts-active');
+    document.body.classList.remove('home-transitioning');
+
+    if (switchingToPosts) {
       event.preventDefault();
       closePage(postDetailPage);
       closePage(createPostPage);
@@ -708,6 +727,10 @@ document.querySelectorAll('.site-nav-link').forEach((link) => {
       closePage(postDetailPage);
       closePage(createPostPage);
       window.scrollTo({ top: 0, behavior: 'auto' });
+      if (wasOnPosts && !prefersReducedMotion.matches) {
+        document.body.classList.add('home-transitioning');
+        window.setTimeout(() => document.body.classList.remove('home-transitioning'), 450);
+      }
     }
     document.querySelectorAll('.site-nav-link').forEach((item) => item.classList.remove('active'));
     link.classList.add('active');
