@@ -712,8 +712,6 @@ createPostForm.addEventListener('submit', submitPost);
 document.querySelectorAll('.site-nav-link').forEach((link) => {
   link.addEventListener('click', (event) => {
     const switchingToPosts = link.getAttribute('href') === '#posts-page';
-    const wasOnPosts = document.body.classList.contains('posts-active');
-    document.body.classList.remove('home-transitioning');
 
     if (switchingToPosts) {
       event.preventDefault();
@@ -727,10 +725,6 @@ document.querySelectorAll('.site-nav-link').forEach((link) => {
       closePage(postDetailPage);
       closePage(createPostPage);
       window.scrollTo({ top: 0, behavior: 'auto' });
-      if (wasOnPosts && !prefersReducedMotion.matches) {
-        document.body.classList.add('home-transitioning');
-        window.setTimeout(() => document.body.classList.remove('home-transitioning'), 450);
-      }
     }
     document.querySelectorAll('.site-nav-link').forEach((item) => item.classList.remove('active'));
     link.classList.add('active');

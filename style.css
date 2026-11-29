@@ -142,23 +142,6 @@ body.posts-active .about-section {
   display: none;
 }
 
-body.home-transitioning .hero-section,
-body.home-transitioning .simulator-section,
-body.home-transitioning .about-section {
-  animation: home-slide-in .42s ease-out both;
-}
-
-@keyframes home-slide-in {
-  from {
-    opacity: 0;
-    transform: translateX(-28px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
 .hero-section {
   position: relative;
   z-index: 1;
@@ -695,15 +678,15 @@ body.fullscreen-active .simulator-header {
   overscroll-behavior: contain;
   opacity: 0;
   pointer-events: none;
-  transition: opacity .3s ease;
+  transition: none;
 }
 
 #posts-page {
-  transform: translateX(100%);
-  transition: transform .42s cubic-bezier(.22, 1, .36, 1), opacity .42s ease;
+  transform: none;
+  transition: none;
 }
 
-#posts-page.active { transform: translateX(0); }
+#posts-page.active { transform: none; }
 .posts-page.active { opacity: 1; pointer-events: auto; }
 .posts-page-content {
   max-width: 920px;
@@ -1021,15 +1004,7 @@ body.fullscreen-active .about-section {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #posts-page {
-    transition: none;
-  }
-
-  body.home-transitioning .hero-section,
-  body.home-transitioning .simulator-section,
-  body.home-transitioning .about-section {
-    animation: none;
-  }
+  #posts-page { transition: none; }
 }
 
 .post-share-loading.error .post-share-loading-icon {
