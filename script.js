@@ -93,7 +93,7 @@ async function fetchRepoStats() {
       } else {
         previewVersionTag.append(document.createTextNode(tagContent));
       }
-      previewVersionTag.classList.toggle('active', appImage.src.includes('Photo1'));
+      previewVersionTag.classList.toggle('active', appImage.src.includes('Photo1.jpg'));
       fileSize.innerText = formatBytes(latestApk.size);
     }
 
@@ -549,7 +549,7 @@ window.changeAppScreen = function changeAppScreen(newSrc) {
   appImage.style.opacity = '0';
   setTimeout(() => {
     appImage.src = newSrc;
-    if (startHint) startHint.style.opacity = newSrc.includes('Photo1') ? '1' : '0';
+    if (startHint) startHint.style.opacity = newSrc.includes('Photo1.jpg') ? '1' : '0';
   }, 50);
 };
 
@@ -578,7 +578,7 @@ function startPhoto3Transition() {
 appImage.addEventListener('load', () => {
   appImage.style.opacity = '1';
   if (appImage.src.includes('Photo8')) photo3Transition.classList.remove('active');
-  previewVersionTag.classList.toggle('active', appImage.src.includes('Photo1') && Boolean(previewVersionTag.textContent));
+  previewVersionTag.classList.toggle('active', appImage.src.includes('Photo1.jpg') && Boolean(previewVersionTag.textContent));
   if (appImage.src.includes('Photo2')) {
     starsOverlay.classList.add('active');
     setTimeout(() => { starsOverlay.style.opacity = '1'; }, 10);
@@ -606,7 +606,7 @@ appImage.addEventListener('click', (event) => {
     return;
   }
 
-  if (currentSrc.includes('Photo1')) {
+  if (currentSrc.includes('Photo1.jpg')) {
     const xPercent = (x / appImage.naturalWidth) * 100;
     const yPercent = (y / appImage.naturalHeight) * 100;
     if (xPercent >= 25 && xPercent <= 75 && yPercent >= 60 && yPercent <= 90) {
