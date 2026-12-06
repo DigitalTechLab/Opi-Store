@@ -94,8 +94,8 @@
     <string name="edit_via_app">Edit via App</string>
     <string name="upload_via_app">Upload via App</string>
     <string name="mb_loaded">MB loaded</string>
-    <string name="stable_releases_header">✅ STABLE RELEASES</string>
-    <string name="pre_releases_header">⚠️ PRE-RELEASES</string>
+    <string name="stable_releases_header">STABLE RELEASES</string>
+    <string name="pre_releases_header">PRE-RELEASES</string>
     <string name="changelog">Changelog</string>
     <string name="tutorial">Tutorial</string>
     <string name="repo_private">private</string>
@@ -128,7 +128,7 @@
     <string name="current_version">Current version</string>
     <string name="new_version">New version</string>
     <string name="download_complete">Download complete</string>
-    <string name="automatic_updates">Check for updates</string>
+    <string name="automatic_updates">App Store Updates</string>
     <string name="on">On</string>
     <string name="off">Off</string>
     <string name="later">Maybe later</string>
@@ -152,8 +152,11 @@
     <string name="merged">Merged</string>
 
     <string name="category_appearance">Appearance</string>
-    <string name="category_system">System &amp; Updates</string>
+    <string name="category_system">System</string>
+    <string name="category_updates">Updates</string>
     <string name="auto_delete_apk">Auto-delete APK</string>
+    <string name="auto_add_apps">Add installations to apps</string>
+    <string name="loading_profile">Loading profile...</string>
     <string name="searching_updates">Checking for updates...</string>
     <string name="no_update_found">No update found.</string>
     <string name="update_available_msg">Update available!</string>
@@ -177,6 +180,7 @@
     <string name="accent_green">Green</string>
     <string name="accent_red">Red</string>
     <string name="accent_standard">Standard</string>
+    <string name="accent_material3">Material3</string>
 
     <string name="tab_apks">APKs</string>
     <string name="tab_apps">Apps</string>
@@ -255,6 +259,11 @@
     <string name="settings_light">Light</string>
     <string name="settings_dark">Dark</string>
 
+    <string name="release_channel">Release Channel</string>
+    <string name="channel_newest">Newest</string>
+    <string name="channel_stable">Stable</string>
+    <string name="channel_prerelease">Pre-Release</string>
+
     <string name="projects_title_user">Projects of %1$s</string>
     <string name="projects_apps_user">Apps of %1$s</string>
     <string name="projects_my_title">Your Projects</string>
@@ -275,4 +284,24 @@
     <string name="common_delete">Delete</string>
     <string name="common_refresh">Refresh</string>
     <string name="common_ok">OK</string>
+
+    <string name="update_notification">Apps Update Notification</string>
+    <string name="update_notification_interval">Apps Update Notification</string>
+    <string name="app_store_update_notification">App Store Update Notification</string>
+    <string name="interval_off">Off</string>
+    <string name="interval_1min">1 min</string>
+    <string name="interval_3min">3 min</string>
+    <string name="interval_5min">5 min</string>
+    <string name="setup_title">Notification Setup</string>
+    <string name="setup_step1_title">1. Allow Notification</string>
+    <string name="setup_step1_btn">Allow</string>
+    <string name="setup_step1_done">Allowed</string>
+    <string name="setup_step2_title">2. Turn off background restriction</string>
+    <string name="setup_step2_btn">Allow</string>
+    <string name="setup_step2_done">Unrestricted</string>
+    <string name="setup_btn_manage">Manage</string>
+    <string name="setup_confirm">Done</string>
+    <string name="notification_single_update">%1$s Update available</string>
+    <string name="notification_multiple_updates">Updates available</string>
+    <string name="notification_store_update">App Store Update available</string>
 </resources>

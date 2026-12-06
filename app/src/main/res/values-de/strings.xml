@@ -1,0 +1,307 @@
+<resources>
+    <string name="app_name">Opi Store</string>
+    <string name="tab_search">Suche</string>
+    <string name="tab_apk_manager">APK Manager</string>
+    <string name="tab_account">Account</string>
+    <string name="tab_settings">Einstellungen</string>
+
+    <string name="search_title">🚀 Opi Store</string>
+    <string name="search_hint">Suche...</string>
+    <string name="status_loading_repo">Lade Repo vom Link...</string>
+    <string name="status_no_apks">Dieses Projekt hat keine Android APKs.</string>
+    <string name="status_no_project">Kein passendes Projekt gefunden.</string>
+    <string name="status_searching">Suche und filtere APKs...</string>
+    <string name="status_no_apps_found">Keine Android-Apps mit APK gefunden.</string>
+    <string name="status_error">Fehler aufgetreten.</string>
+
+    <string name="by">von</string>
+    <string name="followers">Follower</string>
+    <string name="description">Beschreibung</string>
+    <string name="no_releases">Keine APK-Releases für dieses Projekt gefunden.</string>
+    <string name="stable_release">Stable Release</string>
+    <string name="pre_release">Pre-Release</string>
+    <string name="downloading">Lade...</string>
+    <string name="download_apk">APK Herunterladen</string>
+    <string name="already_downloaded">Bereits geladen (Installieren)</string>
+    <string name="select_version">Version auswählen</string>
+    <string name="select_asset">Datei auswählen</string>
+    <string name="stable_build">Stable Build</string>
+    <string name="beta_experimental">Beta / Experimental</string>
+
+    <string name="apk_manager_title">📦 APK Manager</string>
+    <string name="apk_manager_subtitle">Tippe auf eine App, um sie zu verwalten.</string>
+    <string name="no_apks_downloaded">Noch keine APKs heruntergeladen.</string>
+    <string name="install">Installieren</string>
+    <string name="repair">Reparieren</string>
+    <string name="apk_corrupted">APK unvollständig oder beschädigt!</string>
+    <string name="repairing">Repariere...</string>
+    <string name="delete_apk">APK Datei löschen</string>
+
+    <string name="issues">Issues</string>
+    <string name="open">Offen</string>
+    <string name="closed">Geschlossen</string>
+    <string name="no_issues">Keine Issues gefunden.</string>
+    <string name="new_issue">Neues Issue</string>
+    <string name="title">Titel</string>
+    <string name="body">Beschreibung</string>
+    <string name="post">Posten</string>
+    <string name="comments">Kommentare</string>
+    <string name="write_comment">Kommentar schreiben...</string>
+
+    <string name="settings_title">⚙️ Einstellungen</string>
+    <string name="design">Design</string>
+    <string name="language">Sprache</string>
+    <string name="select_design">Design wählen</string>
+    <string name="select_language">Sprache wählen</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Hell</string>
+    <string name="theme_dark">Dunkel</string>
+
+    <string name="profile_edit_title">Profil bearbeiten</string>
+    <string name="display_name">Anzeigename</string>
+    <string name="bio">Bio</string>
+    <string name="save">Speichern</string>
+    <string name="cancel">Abbrechen</string>
+    <string name="tap_to_edit">Name/Bio tippen zum Bearbeiten</string>
+    <string name="change_token">Token ändern</string>
+    <string name="my_repositories">Meine Repositories</string>
+    <string name="my_repository_editor">Mein Repository-Editor</string>
+    <string name="starred">Markiert (Starred)</string>
+    <string name="login_title">Login</string>
+    <string name="personal_access_token">Personal Access Token</string>
+
+    <string name="search_apps_hint">Suche Apps...</string>
+    <string name="no_apps">Keine Apps.</string>
+    <string name="delete">Löschen</string>
+    <string name="rename">Umbenennen</string>
+    <string name="rename_project_title">Projekt umbenennen</string>
+    <string name="new_name">Neuer Name</string>
+    <string name="new_github_project">Neues GitHub Projekt</string>
+    <string name="project_name">Projektname</string>
+    <string name="private_repository">Privates Repository</string>
+    <string name="create">Erstellen</string>
+
+    <string name="delete_project_title">🗑️ Projekt löschen?</string>
+    <string name="delete_project_confirm">Möchtest du das Repository wirklich endgültig löschen? Diese Aktion kann nicht rückgängig gemacht werden!</string>
+    <string name="delete_issue_title">Issue löschen?</string>
+    <string name="delete_issue_confirm">Möchtest du dieses Issue wirklich löschen?</string>
+    <string name="delete_comment_title">Delete Comment?</string>
+    <string name="delete_comment_confirm">Möchtest du diesen Kommentar wirklich löschen?</string>
+    <string name="yes_delete">Ja, Löschen</string>
+
+    <string name="uploaded">Hochgeladen!</string>
+    <string name="upload_image">Bild hochladen</string>
+    <string name="edit_via_app">Edit via App</string>
+    <string name="upload_via_app">Upload via App</string>
+    <string name="mb_loaded">MB geladen</string>
+    <string name="stable_releases_header">STABLE RELEASES</string>
+    <string name="pre_releases_header">PRE-RELEASES</string>
+    <string name="changelog">Changelog</string>
+    <string name="tutorial">Tutorial</string>
+    <string name="repo_private">privat</string>
+    <string name="repo_public">öffentlich</string>
+
+    <string name="github_tutorial_title">GitHub Token Tutorial</string>
+    <string name="github_tutorial_step1">1. Öffne diesen Link: https://github.com/settings/tokens</string>
+    <string name="github_tutorial_step2">2. Melde dich an (oder erstelle einen Account).</string>
+    <string name="github_tutorial_step3">3. Klicke auf \"Neuen Token generieren\" und wähle \"klassisch\" aus.</string>
+    <string name="github_tutorial_step4">4. Gib dem Token einen Namen.</string>
+    <string name="github_tutorial_step5">5. Klicke ALLE Scopes an.</string>
+    <string name="github_tutorial_step6">6. Bei \"Ablaufdatum\" wähle \"Kein Ablaufdatum\" aus.</string>
+    <string name="github_tutorial_step7">7. Klicke unten auf \"Token generieren\".</string>
+    <string name="github_tutorial_step8">8. Kopiere den Token und füge ihn hier in der App ein.</string>
+
+    <string name="codeberg_tutorial_title">Codeberg Token Tutorial</string>
+    <string name="codeberg_tutorial_step1">1. Öffne diesen Link: https://codeberg.org/user/settings/applications</string>
+    <string name="codeberg_tutorial_step2">2. Melde dich an (oder erstelle einen Account).</string>
+    <string name="codeberg_tutorial_step3">3. Klicke unter \"Zugriffstoken\" auf \"Neuer Zugangstoken\".</string>
+    <string name="codeberg_tutorial_step4">4. Gib dem Token einen Namen.</string>
+    <string name="codeberg_tutorial_step5">5. Wähle bei \"Repository- und Organisationszugriff\" die Option \"Alle (öffentlich, privat, begrenzt)\" aus.</string>
+    <string name="codeberg_tutorial_step6">6. Wähle bei allen Berechtigungen \"Lesen und Schreiben\" aus.</string>
+    <string name="codeberg_tutorial_step7">7. Klicke auf \"Token generieren\".</string>
+    <string name="codeberg_tutorial_step8">8. Kopiere den Token und füge ihn hier in der App ein.</string>
+
+    <string name="version">Version</string>
+    <string name="updates">Updates</string>
+    <string name="update_available">Update verfügbar</string>
+    <string name="update_now">Jetzt aktualisieren</string>
+    <string name="current_version">Aktuelle Version</string>
+    <string name="new_version">Neue Version</string>
+    <string name="download_complete">Download abgeschlossen</string>
+    <string name="automatic_updates">App-Store Updates</string>
+    <string name="on">An</string>
+    <string name="off">Aus</string>
+    <string name="later">Vielleicht später</string>
+    <string name="changelog_title">Was ist neu?</string>
+
+    <string name="repo_stats">Repository Statistiken</string>
+    <string name="stars">Sterne</string>
+    <string name="forks">Forks</string>
+    <string name="watchers">Beobachter</string>
+    <string name="created_at">Erstellt am</string>
+    <string name="total_downloads">Gesamte Downloads</string>
+    <string name="downloads_per_version">Downloads pro Version</string>
+
+    <string name="pull_requests">Pull-Requests</string>
+    <string name="select_action">Aktion auswählen</string>
+    <string name="editor">Editor</string>
+    <string name="merge">Mergen</string>
+    <string name="merge_confirm">Möchtest du diesen Pull-Request wirklich mergen? Die Änderungen werden in den Code übernommen.</string>
+    <string name="yes_merge">Ja, Mergen</string>
+    <string name="no_pull_requests">Keine Pull-Requests gefunden.</string>
+    <string name="merged">Gemerged</string>
+
+    <string name="category_appearance">Aussehen</string>
+    <string name="category_system">System</string>
+    <string name="category_updates">Updates</string>
+    <string name="auto_delete_apk">APK Auto-Löschen</string>
+    <string name="auto_add_apps">Installationen zu Apps hinzufügen</string>
+    <string name="loading_profile">Profil wird geladen...</string>
+    <string name="searching_updates">Suche nach Updates...</string>
+    <string name="no_update_found">Kein Update gefunden.</string>
+    <string name="update_available_msg">Update verfügbar!</string>
+    <string name="update_button">Jetzt Aktualisieren</string>
+    <string name="source_code">Quellcode</string>
+    <string name="no_access">Kein Zugriff auf die Datei.</string>
+
+    <string name="releases">Releases</string>
+    <string name="edit_release">Release bearbeiten</string>
+    <string name="assets">Dateien</string>
+    <string name="add_asset">Datei hinzufügen</string>
+    <string name="tag_name">Tag Name</string>
+    <string name="release_title">Release Titel</string>
+    <string name="delete_release">Release löschen</string>
+    <string name="delete_release_confirm">Möchtest du diesen Release wirklich löschen?</string>
+    <string name="edit_changelog">Beschreibung bearbeiten</string>
+    <string name="select_tag">Tag auswählen</string>
+
+    <string name="accent_color">Akzentfarbe</string>
+    <string name="accent_blue">Blau</string>
+    <string name="accent_green">Grün</string>
+    <string name="accent_red">Rot</string>
+    <string name="accent_standard">Standard</string>
+    <string name="accent_material3">Material3</string>
+
+    <string name="tab_apks">APKs</string>
+    <string name="tab_apps">Apps</string>
+    <string name="open_app">Öffnen</string>
+    <string name="uninstall">Deinstallieren</string>
+    <string name="update_notice">Update verfügbar!</string>
+    <string name="import_app_title">App importieren</string>
+    <string name="import_from_device">Vom Handy importieren</string>
+    <string name="import_from_repo">Vom Repository importieren</string>
+    <string name="select_app_to_link">App zum Verknüpfen wählen</string>
+    <string name="link_with_repo">Mit Repository verknüpfen</string>
+    <string name="app_imported_success">App erfolgreich importiert!</string>
+    <string name="search_repos_to_link">Nach Repository suchen...</string>
+
+    <string name="verifying">Verifizierung läuft...</string>
+    <string name="checking_version">Prüfe Version: %1$s</string>
+    <string name="version_mismatch">Fehler: Keine Release für Version %1$s gefunden.</string>
+    <string name="no_apk_found">Keine APK in diesem Release gefunden.</string>
+    <string name="package_mismatch">Paketname stimmt nicht überein!</string>
+
+    <string name="open_browser_title">Link öffnen?</string>
+    <string name="open_browser_message">Dieser Link wird im Webbrowser geöffnet. Möchtest du fortfahren?</string>
+    <string name="proceed">Fortfahren</string>
+    <string name="system_app">System</string>
+    <string name="user_app">Benutzer</string>
+
+    <string name="versions_available">Versionen verfügbar</string>
+    <string name="close">Schließen</string>
+    <string name="versions_count">Versionen</string>
+    <string name="create_new_release">Neues Release erstellen</string>
+    <string name="create_tag_prompt">Tag erstellen...</string>
+    <string name="staged_uploads">Geplante Uploads</string>
+    <string name="create_new_tag">Neuen Tag erstellen</string>
+    <string name="enter_tag_name">Geben Sie einen Namen für den neuen Tag ein:</string>
+    <string name="finishing">Abschluss...</string>
+
+    <!-- Navigation Strings -->
+    <string name="nav_search">Suche</string>
+    <string name="nav_manager">APK Manager</string>
+    <string name="nav_account">Account</string>
+    <string name="nav_settings">Einstellungen</string>
+
+    <string name="search_loading">Suche und filtere APKs...</string>
+    <string name="search_no_results">Keine Android-Apps mit APK gefunden.</string>
+    <string name="search_loading_link">Lade Repo vom Link...</string>
+    <string name="search_no_apk">Dieses Projekt hat keine Android APKs.</string>
+    <string name="search_no_project">Kein passendes Projekt gefunden.</string>
+    <string name="search_error">Fehler aufgetreten.</string>
+
+    <string name="detail_description">Beschreibung</string>
+    <string name="detail_already_downloaded">Bereits geladen (Installieren)</string>
+    <string name="detail_download">APK Herunterladen</string>
+    <string name="detail_loading">Lade...</string>
+    <string name="detail_no_releases">Keine APK-Releases für dieses Projekt gefunden.</string>
+
+    <string name="manager_title">📦 APK Manager</string>
+    <string name="manager_subtitle">Tippe auf eine App, um sie zu verwalten.</string>
+    <string name="manager_empty">Noch keine APKs heruntergeladen.</string>
+    <string name="manager_install">Installieren</string>
+    <string name="manager_delete">APK Datei löschen</string>
+
+    <string name="account_edit_profile">%1$s Profil bearbeiten</string>
+    <string name="account_display_name">Anzeigename</string>
+    <string name="account_bio">Bio</string>
+    <string name="account_save">Speichern</string>
+    <string name="account_cancel">Abbrechen</string>
+    <string name="account_change_token">Token ändern</string>
+    <string name="account_my_repos">Deine Repositories</string>
+    <string name="account_starred">Markiert (Starred)</string>
+    <string name="account_login_title">%1$s Login</string>
+    <string name="account_token_hint">Personal Access Token</string>
+    <string name="account_edit_hint">✏️ Tippe zum Bearbeiten</string>
+
+    <string name="settings_theme">Design</string>
+    <string name="settings_system">System</string>
+    <string name="settings_light">Hell</string>
+    <string name="settings_dark">Dunkel</string>
+
+    <string name="release_channel">Release Channel</string>
+    <string name="channel_newest">Neueste</string>
+    <string name="channel_stable">Stable</string>
+    <string name="channel_prerelease">Pre-Release</string>
+
+    <string name="projects_title_user">Projekte von %1$s</string>
+    <string name="projects_apps_user">Apps von %1$s</string>
+    <string name="projects_my_title">Deine Projekte</string>
+    <string name="projects_delete_title">🗑️ Projekt löschen?</string>
+    <string name="projects_delete_msg">Möchtest du das Repository \'%1$s\' wirklich endgültig löschen? Diese Aktion kann nicht rückgängig gemacht werden!</string>
+    <string name="projects_new_title">Neues GitHub Projekt</string>
+    <string name="projects_new_name">Projektname</string>
+    <string name="projects_new_desc">Beschreibung</string>
+    <string name="projects_new_private">Privates Repository</string>
+    <string name="projects_new_create">Erstellen</string>
+
+    <string name="editor_save_success">Hochgeladen!</string>
+    <string name="editor_loading">Lade...</string>
+    <string name="editor_msg_edit">Edit via App</string>
+    <string name="editor_msg_upload">Upload via App</string>
+
+    <string name="common_back">Zurück</string>
+    <string name="common_delete">Löschen</string>
+    <string name="common_refresh">Aktualisieren</string>
+    <string name="common_ok">OK</string>
+
+    <string name="update_notification">Apps-Update-Benachrichtigung</string>
+    <string name="update_notification_interval">Apps-Update-Benachrichtigung</string>
+    <string name="app_store_update_notification">App-Store-Update-Benachrichtigung</string>
+    <string name="interval_off">Aus</string>
+    <string name="interval_1min">1 Min</string>
+    <string name="interval_3min">3 Min</string>
+    <string name="interval_5min">5 Min</string>
+    <string name="setup_title">Notification Setup</string>
+    <string name="setup_step1_title">1. Benachrichtigung erlauben</string>
+    <string name="setup_step1_btn">Erlauben</string>
+    <string name="setup_step1_done">Erlaubt</string>
+    <string name="setup_step2_title">2. Hintergrundbeschränkung ausschalten</string>
+    <string name="setup_step2_btn">Erlauben</string>
+    <string name="setup_step2_done">Uneingeschränkt</string>
+    <string name="setup_btn_manage">Verwalten</string>
+    <string name="setup_confirm">Fertig</string>
+    <string name="notification_single_update">%1$s Update verfügbar</string>
+    <string name="notification_multiple_updates">Updates verfügbar</string>
+    <string name="notification_store_update">App-Store Update verfügbar</string>
+</resources>

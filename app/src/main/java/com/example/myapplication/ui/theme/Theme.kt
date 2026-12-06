@@ -56,6 +56,10 @@ fun MyApplicationTheme(
                 )
             }
         }
+        accentColor == "Material3" && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+            val context = LocalContext.current
+            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        }
         accentColor != "Standard" -> {
             val primary = when(accentColor) {
                 "Blue" -> BlueAccent

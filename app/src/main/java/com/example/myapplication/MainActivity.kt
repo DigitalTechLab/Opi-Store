@@ -8,12 +8,22 @@ import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
 import android.media.AudioManager
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.util.Base64
+import android.Manifest
+import android.os.PowerManager
 import android.provider.OpenableColumns
+import android.provider.Settings
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import android.widget.Toast
 import android.widget.VideoView
 import androidx.activity.ComponentActivity
@@ -36,7 +46,9 @@ import androidx.compose.foundation.border
 import androidx.compose.ui.unit.IntOffset
 import kotlin.math.roundToInt
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -66,6 +78,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -73,8 +86,14 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -82,7 +101,14 @@ import androidx.compose.foundation.draganddrop.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.draganddrop.*
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontFamily
@@ -198,6 +224,7 @@ private fun getStringResId(key: String): Int {
         "login_title" -> R.string.login_title
         "personal_access_token" -> R.string.personal_access_token
         "search_apps_hint" -> R.string.search_apps_hint
+        "loading_profile" -> R.string.loading_profile
         "no_apps" -> R.string.no_apps
         "delete" -> R.string.delete
         "rename" -> R.string.rename
@@ -272,7 +299,13 @@ private fun getStringResId(key: String): Int {
         "merged" -> R.string.merged
         "category_appearance" -> R.string.category_appearance
         "category_system" -> R.string.category_system
+        "category_updates" -> R.string.category_updates
         "auto_delete_apk" -> R.string.auto_delete_apk
+        "auto_add_apps" -> R.string.auto_add_apps
+        "release_channel" -> R.string.release_channel
+        "channel_newest" -> R.string.channel_newest
+        "channel_stable" -> R.string.channel_stable
+        "channel_prerelease" -> R.string.channel_prerelease
         "searching_updates" -> R.string.searching_updates
         "no_update_found" -> R.string.no_update_found
         "update_available_msg" -> R.string.update_available_msg
@@ -294,6 +327,7 @@ private fun getStringResId(key: String): Int {
         "accent_green" -> R.string.accent_green
         "accent_red" -> R.string.accent_red
         "accent_standard" -> R.string.accent_standard
+        "accent_material3" -> R.string.accent_material3
         "tab_apks" -> R.string.tab_apks
         "tab_apps" -> R.string.tab_apps
         "open_app" -> R.string.open_app
@@ -325,16 +359,34 @@ private fun getStringResId(key: String): Int {
         "create_new_tag" -> R.string.create_new_tag
         "enter_tag_name" -> R.string.enter_tag_name
         "finishing" -> R.string.finishing
+        "update_notification" -> R.string.update_notification
+        "update_notification_interval" -> R.string.update_notification_interval
+        "interval_off" -> R.string.interval_off
+        "interval_1min" -> R.string.interval_1min
+        "interval_3min" -> R.string.interval_3min
+        "interval_5min" -> R.string.interval_5min
+        "setup_title" -> R.string.setup_title
+        "setup_step1_title" -> R.string.setup_step1_title
+        "setup_step1_btn" -> R.string.setup_step1_btn
+        "setup_step1_done" -> R.string.setup_step1_done
+        "setup_step2_title" -> R.string.setup_step2_title
+        "setup_step2_btn" -> R.string.setup_step2_btn
+        "setup_step2_done" -> R.string.setup_step2_done
+        "setup_btn_manage" -> R.string.setup_btn_manage
+        "setup_confirm" -> R.string.setup_confirm
+        "notification_single_update" -> R.string.notification_single_update
+        "notification_multiple_updates" -> R.string.notification_multiple_updates
+        "notification_store_update" -> R.string.notification_store_update
+        "app_store_update_notification" -> R.string.app_store_update_notification
         else -> 0
     }
 }
 
 private val localizedContextCache = java.util.concurrent.ConcurrentHashMap<String, Context>()
 
-private fun t(key: String, lang: String = ""): String {
+fun t(ctx: Context, key: String, lang: String = ""): String {
     val resId = getStringResId(key)
     if (resId == 0) return key
-    val ctx = MainActivity.appContext ?: return key
     if (lang == "de" || lang == "en" || lang == "zh") {
         val localizedContext = localizedContextCache.getOrPut(lang) {
             val config = Configuration(ctx.resources.configuration)
@@ -344,6 +396,11 @@ private fun t(key: String, lang: String = ""): String {
         return localizedContext.getString(resId)
     }
     return ctx.getString(resId)
+}
+
+fun t(key: String, lang: String = ""): String {
+    val ctx = MainActivity.appContext ?: return key
+    return t(ctx, key, lang)
 }
 
 private fun getFileName(context: Context, uri: android.net.Uri): String {
@@ -371,11 +428,23 @@ class MainActivity : AppCompatActivity() {
     }
 
     private val sharedText = mutableStateOf<String?>(null)
+    private val pendingNavOpenApkManagerApps = mutableStateOf(false)
+    private val pendingNavTargetPackageName = mutableStateOf<String?>(null)
+    private val pendingNavOpenAppStoreUpdates = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         appContext = applicationContext
         val sharedPrefs = getSharedPreferences("AppPrefs", Context.MODE_PRIVATE)
+
+        val interval = sharedPrefs.getInt("UPDATE_NOTIFICATION_INTERVAL", 0)
+        if (interval > 0) {
+            UpdateCheckScheduler.scheduleUpdateCheck(applicationContext, interval)
+        }
+        val storeInterval = sharedPrefs.getInt("APP_STORE_UPDATE_NOTIFICATION_INTERVAL", 0)
+        if (storeInterval > 0) {
+            UpdateCheckScheduler.scheduleStoreUpdateCheck(applicationContext, storeInterval)
+        }
 
         handleIntent(intent)
         setContent {
@@ -388,7 +457,15 @@ class MainActivity : AppCompatActivity() {
             }
             MyApplicationTheme(darkTheme = isDarkTheme, accentColor = accentColorSetting.value, dynamicColor = false) {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    OpenSourceStoreApp(sharedPrefs, themeSetting, accentColorSetting, sharedText)
+                    OpenSourceStoreApp(
+                        sharedPrefs,
+                        themeSetting,
+                        accentColorSetting,
+                        sharedText,
+                        pendingNavOpenApkManagerApps,
+                        pendingNavTargetPackageName,
+                        pendingNavOpenAppStoreUpdates
+                    )
                 }
             }
         }
@@ -406,7 +483,177 @@ class MainActivity : AppCompatActivity() {
                 sharedText.value = text
             }
         }
+        if (intent?.getBooleanExtra("OPEN_APK_MANAGER_APPS", false) == true) {
+            pendingNavOpenApkManagerApps.value = true
+            pendingNavTargetPackageName.value = intent.getStringExtra("TARGET_PACKAGE_NAME")
+        }
+        if (intent?.getBooleanExtra("OPEN_APP_STORE_UPDATES", false) == true) {
+            pendingNavOpenAppStoreUpdates.value = true
+        }
     }
+}
+
+@Composable
+fun rememberDrawablePainter(drawable: Drawable?): Painter? {
+    if (drawable == null) return null
+    return remember(drawable) {
+        object : Painter() {
+            override val intrinsicSize: Size
+                get() = if (drawable.intrinsicWidth > 0 && drawable.intrinsicHeight > 0) {
+                    Size(drawable.intrinsicWidth.toFloat(), drawable.intrinsicHeight.toFloat())
+                } else {
+                    Size.Unspecified
+                }
+
+            override fun DrawScope.onDraw() {
+                val drawWidth = size.width.roundToInt()
+                val drawHeight = size.height.roundToInt()
+                if (drawWidth > 0 && drawHeight > 0) {
+                    drawable.setBounds(0, 0, drawWidth, drawHeight)
+                    drawIntoCanvas { canvas ->
+                        drawable.draw(canvas.nativeCanvas)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun rememberCachedBitmapPainter(url: String, key: String): Painter? {
+    val context = LocalContext.current
+    val file = remember(key) { getLocalCachedLogoFile(context, key) }
+    var bitmap by remember(key) {
+        mutableStateOf(
+            if (file.exists() && file.length() > 0L) {
+                try { android.graphics.BitmapFactory.decodeFile(file.absolutePath) } catch (e: Exception) { null }
+            } else {
+                null
+            }
+        )
+    }
+
+    LaunchedEffect(url, key) {
+        if (bitmap == null && url.isNotBlank()) {
+            withContext(Dispatchers.IO) {
+                ensureLogoCached(context, url, key)
+                if (file.exists() && file.length() > 0L) {
+                    val bmp = try { android.graphics.BitmapFactory.decodeFile(file.absolutePath) } catch (e: Exception) { null }
+                    if (bmp != null) {
+                        withContext(Dispatchers.Main) {
+                            bitmap = bmp
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    return remember(bitmap) {
+        bitmap?.let { BitmapPainter(it.asImageBitmap()) }
+    }
+}
+
+fun checkIsOnline(context: Context): Boolean {
+    return try {
+        val connectivityManager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return true
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val activeNetwork = connectivityManager.activeNetwork ?: return false
+            val capabilities = connectivityManager.getNetworkCapabilities(activeNetwork) ?: return false
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        } else {
+            @Suppress("DEPRECATION")
+            val networkInfo = connectivityManager.activeNetworkInfo
+            networkInfo != null && networkInfo.isConnected
+        }
+    } catch (e: Exception) {
+        true
+    }
+}
+
+@Composable
+fun rememberIsOnline(): Boolean {
+    val context = LocalContext.current.applicationContext
+    var isOnline by remember { mutableStateOf(checkIsOnline(context)) }
+
+    DisposableEffect(context) {
+        val connectivityManager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                isOnline = checkIsOnline(context)
+            }
+
+            override fun onLost(network: Network) {
+                if (connectivityManager != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    val active = connectivityManager.activeNetwork
+                    if (active == null || active == network) {
+                        isOnline = false
+                    } else {
+                        isOnline = checkIsOnline(context)
+                    }
+                } else {
+                    isOnline = checkIsOnline(context)
+                }
+            }
+
+            override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
+                if (connectivityManager != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    val active = connectivityManager.activeNetwork
+                    if (active == null || active == network) {
+                        val hasInternet = networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                        isOnline = hasInternet
+                    }
+                } else {
+                    isOnline = checkIsOnline(context)
+                }
+            }
+        }
+
+        val filter = IntentFilter().apply {
+            @Suppress("DEPRECATION")
+            addAction(ConnectivityManager.CONNECTIVITY_ACTION)
+            addAction("android.net.wifi.WIFI_STATE_CHANGED")
+            addAction("android.net.wifi.STATE_CHANGE")
+        }
+
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                isOnline = checkIsOnline(context)
+            }
+        }
+
+        try {
+            context.registerReceiver(receiver, filter)
+        } catch (e: Exception) {}
+
+        if (connectivityManager != null) {
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    connectivityManager.registerDefaultNetworkCallback(callback)
+                } else {
+                    val builder = NetworkRequest.Builder()
+                        .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    connectivityManager.registerNetworkCallback(builder.build(), callback)
+                }
+            } catch (e: Exception) {
+                isOnline = checkIsOnline(context)
+            }
+        }
+
+        onDispose {
+            try {
+                context.unregisterReceiver(receiver)
+            } catch (e: Exception) {}
+
+            if (connectivityManager != null) {
+                try {
+                    connectivityManager.unregisterNetworkCallback(callback)
+                } catch (e: Exception) {}
+            }
+        }
+    }
+
+    return isOnline
 }
 
 @Composable
@@ -414,7 +661,8 @@ fun OneUiFloatingNavigationBar(
     selectedTab: Int,
     onTabSelected: (Int) -> Unit,
     languageSetting: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isOnline: Boolean = true
 ) {
     val items = remember(languageSetting) {
         listOf(
@@ -457,27 +705,52 @@ fun OneUiFloatingNavigationBar(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 items.forEach { (index, label, icon) ->
-                    val isSelected = selectedTab == index
+                    val isSelected = remember(selectedTab) { selectedTab == index }
+                    val requiresInternet = index == 0 || index == 2
+                    val isDisabled = !isOnline && requiresInternet
 
-                    val pillBg = if (isSelected) {
+                    val itemAlpha by animateFloatAsState(
+                        targetValue = if (isDisabled) 0.35f else 1.0f,
+                        animationSpec = tween(durationMillis = 400),
+                        label = "itemAlpha"
+                    )
+
+                    val targetPillBg = if (isSelected) {
                         MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
                     } else {
                         Color.Transparent
                     }
 
-                    val pillBorderColor = if (isSelected) {
+                    val targetPillBorderColor = if (isSelected) {
                         MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
                     } else {
                         Color.Transparent
                     }
 
-                    val textColor = MaterialTheme.colorScheme.onSurface
-                    val iconColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    val targetTextColor = if (isDisabled) {
+                        Color.Gray.copy(alpha = 0.6f)
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    }
+
+                    val targetIconColor = if (isDisabled) {
+                        Color.Gray.copy(alpha = 0.6f)
+                    } else if (isSelected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+
+                    val pillBg by animateColorAsState(targetValue = targetPillBg, animationSpec = tween(400), label = "pillBg")
+                    val pillBorderColor by animateColorAsState(targetValue = targetPillBorderColor, animationSpec = tween(400), label = "pillBorderColor")
+                    val textColor by animateColorAsState(targetValue = targetTextColor, animationSpec = tween(400), label = "textColor")
+                    val iconColor by animateColorAsState(targetValue = targetIconColor, animationSpec = tween(400), label = "iconColor")
 
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
+                            .graphicsLayer { alpha = itemAlpha }
                             .clip(RoundedCornerShape(22.dp))
                             .background(pillBg)
                             .border(
@@ -485,7 +758,7 @@ fun OneUiFloatingNavigationBar(
                                 color = pillBorderColor,
                                 shape = RoundedCornerShape(22.dp)
                             )
-                            .clickable {
+                            .clickable(enabled = !isDisabled) {
                                 if (selectedTab != index) {
                                     onTabSelected(index)
                                 }
@@ -521,24 +794,63 @@ fun OneUiFloatingNavigationBar(
 }
 
 @Composable
-fun OpenSourceStoreApp(sharedPrefs: SharedPreferences, themeSetting: MutableState<String>, accentColorSetting: MutableState<String>, sharedText: MutableState<String?>) {
+fun OpenSourceStoreApp(
+    sharedPrefs: SharedPreferences,
+    themeSetting: MutableState<String>,
+    accentColorSetting: MutableState<String>,
+    sharedText: MutableState<String?>,
+    navOpenApkManagerApps: MutableState<Boolean>? = null,
+    navTargetPackageName: MutableState<String?>? = null,
+    navOpenAppStoreUpdates: MutableState<Boolean>? = null
+) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val isOnline = rememberIsOnline()
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var updatesEnabled by remember { mutableStateOf(sharedPrefs.getBoolean("UPDATES_ENABLED", true)) }
+    var showUpdateScreen by remember { mutableStateOf<AppRelease?>(null) }
+    var releaseChannelSetting by remember { mutableStateOf(sharedPrefs.getString("RELEASE_CHANNEL_SETTING", "Newest") ?: "Newest") }
+
+    LaunchedEffect(isOnline) {
+        if (!isOnline && (selectedTab == 0 || selectedTab == 2)) {
+            selectedTab = 1
+        }
+    }
+
+    LaunchedEffect(navOpenApkManagerApps?.value) {
+        if (navOpenApkManagerApps?.value == true) {
+            selectedTab = 1
+        }
+    }
+
+    LaunchedEffect(navOpenAppStoreUpdates?.value, updatesEnabled) {
+        if (navOpenAppStoreUpdates?.value == true && updatesEnabled) {
+            navOpenAppStoreUpdates.value = false
+            withContext(Dispatchers.IO) {
+                val isCurrentPre = releaseChannelSetting == "Pre-Release" || releaseChannelSetting == "Newest"
+                val latest = checkAppUpdate(isCurrentPre)
+                withContext(Dispatchers.Main) {
+                    showUpdateScreen = latest
+                }
+            }
+        }
+    }
+
+    var updateNotificationInterval by remember { mutableIntStateOf(sharedPrefs.getInt("UPDATE_NOTIFICATION_INTERVAL", 0)) }
+    var appStoreUpdateNotificationInterval by remember { mutableIntStateOf(sharedPrefs.getInt("APP_STORE_UPDATE_NOTIFICATION_INTERVAL", 0)) }
     var githubToken by rememberSaveable { mutableStateOf(sharedPrefs.getString("GITHUB_TOKEN", "") ?: "") }
     var codebergToken by rememberSaveable { mutableStateOf(sharedPrefs.getString("CODEBERG_TOKEN", "") ?: "") }
     var languageSetting by remember { mutableStateOf(sharedPrefs.getString("LANGUAGE_SETTING", "en") ?: "en") }
 
-    var updatesEnabled by remember { mutableStateOf(sharedPrefs.getBoolean("UPDATES_ENABLED", true)) }
     var autoDeleteApk by remember { mutableStateOf(sharedPrefs.getBoolean("AUTO_DELETE_APK", false)) }
+    var autoAddApps by remember { mutableStateOf(sharedPrefs.getBoolean("AUTO_ADD_INSTALLED_APPS", true)) }
     var apkListRefreshTrigger by remember { mutableIntStateOf(0) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var searchResults by remember { mutableStateOf<List<OpenSourceApp>>(emptyList()) }
     var searchIsLoading by remember { mutableStateOf(false) }
     var searchStatusMessage by remember { mutableStateOf("") }
     var skippedVersion by remember { mutableStateOf(sharedPrefs.getString("SKIPPED_VERSION", "") ?: "") }
-    var showUpdateScreen by remember { mutableStateOf<AppRelease?>(null) }
 
     val activeDownloads = remember { mutableStateMapOf<String, DownloadInfo>() }
 
@@ -717,7 +1029,7 @@ fun OpenSourceStoreApp(sharedPrefs: SharedPreferences, themeSetting: MutableStat
         }
     } else if (selectedRepoForFiles != null) {
         Box {
-            ProjectFilesScreen(repo = selectedRepoForFiles!!, token = if (fullRepoListPlatform == "GitHub") githubToken else codebergToken, platform = fullRepoListPlatform, onBack = { selectedRepoForFiles = null; selectedBranch = null }, onFileClick = { if (it.type == "file") selectedFileForEdit = it }, languageSetting = languageSetting, selectedBranch = selectedBranch, onBranchChange = { selectedBranch = it })
+            ProjectFilesScreen(repo = selectedRepoForFiles!!, token = if (fullRepoListPlatform == "GitHub") githubToken else codebergToken, platform = fullRepoListPlatform, onBack = { showFullRepoListForUser = selectedRepoForFiles?.owner; selectedRepoForFiles = null; selectedBranch = null }, onFileClick = { if (it.type == "file") selectedFileForEdit = it }, languageSetting = languageSetting, selectedBranch = selectedBranch, onBranchChange = { selectedBranch = it })
             if (selectedFileForEdit != null) {
                 CodeEditorScreen(repo = selectedRepoForFiles!!, file = selectedFileForEdit!!, token = if (fullRepoListPlatform == "GitHub") githubToken else codebergToken, platform = fullRepoListPlatform, onBack = { selectedFileForEdit = null }, languageSetting = languageSetting, branch = selectedBranch)
             }
@@ -762,18 +1074,23 @@ fun OpenSourceStoreApp(sharedPrefs: SharedPreferences, themeSetting: MutableStat
             languageSetting = languageSetting,
             activeDownloads = activeDownloads,
             globalScope = scope,
-            onSourceCodeClick = { app, branch -> selectedSourceBranch = branch; selectedAppForSourceCode = app }
+            onSourceCodeClick = { app, branch -> selectedSourceBranch = branch; selectedAppForSourceCode = app },
+            releaseChannel = releaseChannelSetting
         )
     } else {
-        BackHandler(enabled = selectedTab != 0) {
+        BackHandler(enabled = selectedTab != 0 && isOnline) {
             selectedTab = 0
+        }
+        BackHandler(enabled = selectedTab == 3 && !isOnline) {
+            selectedTab = 1
         }
         Scaffold(
             bottomBar = {
                 OneUiFloatingNavigationBar(
                     selectedTab = selectedTab,
                     onTabSelected = { selectedTab = it },
-                    languageSetting = languageSetting
+                    languageSetting = languageSetting,
+                    isOnline = isOnline
                 )
             }
         ) { innerPadding ->
@@ -801,7 +1118,20 @@ fun OpenSourceStoreApp(sharedPrefs: SharedPreferences, themeSetting: MutableStat
                         onStatusMessageChange = { searchStatusMessage = it },
                         onPerformSearch = { performSearch(it) }
                     )
-                    1 -> ApkManagerScreen(githubToken = githubToken, codebergToken = codebergToken, languageSetting = languageSetting, activeDownloads = activeDownloads, globalScope = scope, refreshTrigger = apkListRefreshTrigger)
+                    1 -> ApkManagerScreen(
+                        githubToken = githubToken,
+                        codebergToken = codebergToken,
+                        languageSetting = languageSetting,
+                        activeDownloads = activeDownloads,
+                        globalScope = scope,
+                        refreshTrigger = apkListRefreshTrigger,
+                        releaseChannel = releaseChannelSetting,
+                        initialTargetPackageName = if (navOpenApkManagerApps?.value == true) navTargetPackageName?.value else null,
+                        onNavHandled = {
+                            navOpenApkManagerApps?.value = false
+                            navTargetPackageName?.value = null
+                        }
+                    )
                     2 -> AccountMultiScreen(githubToken = githubToken, codebergToken = codebergToken, onGithubTokenSaved = { t ->
                         githubToken = t
                         sharedPrefs.edit().putString("GITHUB_TOKEN", t).apply()
@@ -810,18 +1140,37 @@ fun OpenSourceStoreApp(sharedPrefs: SharedPreferences, themeSetting: MutableStat
                         currentTheme = themeSetting.value,
                         onThemeChange = { themeSetting.value = it; sharedPrefs.edit().putString("THEME_SETTING", it).apply() },
                         currentAccentColor = accentColorSetting.value,
-                            onAccentColorChange = { accentColorSetting.value = it; sharedPrefs.edit().putString("ACCENT_COLOR_SETTING", it).apply() },
-                            currentLanguage = languageSetting,
-                            onLanguageChange = { newLang ->
-                                languageSetting = newLang
-                                sharedPrefs.edit().putString("LANGUAGE_SETTING", newLang).apply()
-                            },
-                            updatesEnabled = updatesEnabled,
-                            onUpdatesEnabledChange = { updatesEnabled = it; sharedPrefs.edit().putBoolean("UPDATES_ENABLED", it).apply() },
-                            autoDeleteApk = autoDeleteApk,
-                            onAutoDeleteApkChange = { autoDeleteApk = it; sharedPrefs.edit().putBoolean("AUTO_DELETE_APK", it).apply() },
-                            languageSetting = languageSetting
-                        )
+                        onAccentColorChange = { accentColorSetting.value = it; sharedPrefs.edit().putString("ACCENT_COLOR_SETTING", it).apply() },
+                        currentLanguage = languageSetting,
+                        onLanguageChange = { newLang ->
+                            languageSetting = newLang
+                            sharedPrefs.edit().putString("LANGUAGE_SETTING", newLang).apply()
+                        },
+                        updatesEnabled = updatesEnabled,
+                        onUpdatesEnabledChange = { updatesEnabled = it; sharedPrefs.edit().putBoolean("UPDATES_ENABLED", it).apply() },
+                        autoDeleteApk = autoDeleteApk,
+                        onAutoDeleteApkChange = { autoDeleteApk = it; sharedPrefs.edit().putBoolean("AUTO_DELETE_APK", it).apply() },
+                        autoAddApps = autoAddApps,
+                        onAutoAddAppsChange = { autoAddApps = it; sharedPrefs.edit().putBoolean("AUTO_ADD_INSTALLED_APPS", it).apply() },
+                        currentReleaseChannel = releaseChannelSetting,
+                        onReleaseChannelChange = {
+                            releaseChannelSetting = it
+                            sharedPrefs.edit().putString("RELEASE_CHANNEL_SETTING", it).apply()
+                        },
+                        updateNotificationInterval = updateNotificationInterval,
+                        onUpdateNotificationIntervalChange = { interval ->
+                            updateNotificationInterval = interval
+                            sharedPrefs.edit().putInt("UPDATE_NOTIFICATION_INTERVAL", interval).apply()
+                            UpdateCheckScheduler.scheduleUpdateCheck(context, interval)
+                        },
+                        appStoreUpdateNotificationInterval = appStoreUpdateNotificationInterval,
+                        onAppStoreUpdateNotificationIntervalChange = { interval ->
+                            appStoreUpdateNotificationInterval = interval
+                            sharedPrefs.edit().putInt("APP_STORE_UPDATE_NOTIFICATION_INTERVAL", interval).apply()
+                            UpdateCheckScheduler.scheduleStoreUpdateCheck(context, interval)
+                        },
+                        languageSetting = languageSetting
+                    )
                 }
             }
         }
@@ -840,168 +1189,251 @@ fun SettingsScreen(
     onUpdatesEnabledChange: (Boolean) -> Unit,
     autoDeleteApk: Boolean,
     onAutoDeleteApkChange: (Boolean) -> Unit,
+    autoAddApps: Boolean,
+    onAutoAddAppsChange: (Boolean) -> Unit,
+    currentReleaseChannel: String = "Newest",
+    onReleaseChannelChange: (String) -> Unit = {},
+    updateNotificationInterval: Int = 0,
+    onUpdateNotificationIntervalChange: (Int) -> Unit = {},
+    appStoreUpdateNotificationInterval: Int = 0,
+    onAppStoreUpdateNotificationIntervalChange: (Int) -> Unit = {},
     languageSetting: String
 ) {
+    var selectedCategory by rememberSaveable { mutableStateOf<String?>(null) }
     var showThemeDialog by remember { mutableStateOf(false) }
     var showAccentDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showUpdateDialog by remember { mutableStateOf(false) }
     var showAutoDeleteDialog by remember { mutableStateOf(false) }
+    var showAutoAddDialog by remember { mutableStateOf(false) }
+    var showReleaseChannelDialog by remember { mutableStateOf(false) }
+    var showUpdateNotificationDialog by rememberSaveable { mutableStateOf(false) }
+    var showStoreUpdateNotificationDialog by rememberSaveable { mutableStateOf(false) }
+    var showSetupDialog by rememberSaveable { mutableStateOf(false) }
+    var pendingInterval by rememberSaveable { mutableIntStateOf(0) }
+    var isConfiguringStoreUpdate by rememberSaveable { mutableStateOf(false) }
 
-    Column(modifier = Modifier.fillMaxSize().padding(20.dp).verticalScroll(rememberScrollState())) {
-        Text(
-            text = t("settings_title", languageSetting),
-            fontSize = 32.sp,
-            fontWeight = FontWeight.Black,
-            modifier = Modifier.padding(bottom = 32.dp)
-        )
+    BackHandler(enabled = selectedCategory != null) {
+        selectedCategory = null
+    }
 
-        Text(
-            text = t("category_appearance", languageSetting),
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Black,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(bottom = 16.dp, start = 4.dp)
-        )
+    val themeLabel = when(currentTheme) {
+        "System" -> t("theme_system", languageSetting)
+        "Light" -> t("theme_light", languageSetting)
+        "Dark" -> t("theme_dark", languageSetting)
+        else -> currentTheme
+    }
 
-        Button(
-            onClick = { showThemeDialog = true },
-            modifier = Modifier.fillMaxWidth().height(56.dp),
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-            elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Palette, null, tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(12.dp))
-                    Text(t("design", languageSetting), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
-                }
-                val themeLabel = when(currentTheme) {
-                    "System" -> t("theme_system", languageSetting)
-                    "Light" -> t("theme_light", languageSetting)
-                    "Dark" -> t("theme_dark", languageSetting)
-                    else -> currentTheme
-                }
-                Text(themeLabel, color = MaterialTheme.colorScheme.primary)
+    val accentLabel = when(currentAccentColor) {
+        "Standard" -> t("accent_standard", languageSetting)
+        "Blue" -> t("accent_blue", languageSetting)
+        "Green" -> t("accent_green", languageSetting)
+        "Red" -> t("accent_red", languageSetting)
+        "Material3" -> t("accent_material3", languageSetting)
+        else -> currentAccentColor
+    }
+
+    val releaseChannelLabel = when(currentReleaseChannel) {
+        "Newest" -> t("channel_newest", languageSetting)
+        "Stable" -> t("channel_stable", languageSetting)
+        "Pre-Release" -> t("channel_prerelease", languageSetting)
+        else -> currentReleaseChannel
+    }
+
+    val langLabel = when {
+        currentLanguage == "de" -> "Deutsch"
+        currentLanguage == "en" -> "English"
+        currentLanguage == "zh" -> "中文"
+        currentLanguage.equals("system", ignoreCase = true) -> t("theme_system", languageSetting)
+        else -> currentLanguage
+    }
+
+    AnimatedContent(
+        targetState = selectedCategory,
+        transitionSpec = {
+            if (targetState != null) {
+                slideInHorizontally { width -> width } + fadeIn() togetherWith slideOutHorizontally { width -> -width } + fadeOut()
+            } else {
+                slideInHorizontally { width -> -width } + fadeIn() togetherWith slideOutHorizontally { width -> width } + fadeOut()
             }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Button(
-            onClick = { showAccentDialog = true },
-            modifier = Modifier.fillMaxWidth().height(56.dp),
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-            elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+        },
+        label = "SettingsCategoryTransition"
+    ) { category ->
+        if (category == null) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(20.dp)
+                    .verticalScroll(rememberScrollState())
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.ColorLens, null, tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(12.dp))
-                    Text(t("accent_color", languageSetting), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
-                }
-                val accentLabel = when(currentAccentColor) {
-                    "Standard" -> t("accent_standard", languageSetting)
-                    "Blue" -> t("accent_blue", languageSetting)
-                    "Green" -> t("accent_green", languageSetting)
-                    "Red" -> t("accent_red", languageSetting)
-                    else -> currentAccentColor
-                }
-                Text(accentLabel, color = MaterialTheme.colorScheme.primary)
+                Text(
+                    text = t("settings_title", languageSetting),
+                    fontSize = 32.sp,
+                    fontWeight = FontWeight.Black,
+                    modifier = Modifier.padding(bottom = 24.dp)
+                )
+
+                SettingsCategoryTile(
+                    title = t("category_appearance", languageSetting),
+                    icon = Icons.Default.Palette,
+                    onClick = { selectedCategory = "appearance" }
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                SettingsCategoryTile(
+                    title = t("category_system", languageSetting),
+                    icon = Icons.Default.Settings,
+                    onClick = { selectedCategory = "system" }
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                SettingsCategoryTile(
+                    title = t("category_updates", languageSetting),
+                    icon = Icons.Default.Update,
+                    onClick = { selectedCategory = "updates" }
+                )
             }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Button(
-            onClick = { showLanguageDialog = true },
-            modifier = Modifier.fillMaxWidth().height(56.dp),
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-            elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(20.dp)
+                    .verticalScroll(rememberScrollState())
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Language, null, tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(12.dp))
-                    Text(t("language", languageSetting), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(bottom = 18.dp)
+                ) {
+                    IconButton(
+                        onClick = { selectedCategory = null },
+                        modifier = Modifier.offset(x = (-12).dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = t("cancel", languageSetting),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+
+                    val categoryTitle = when (category) {
+                        "appearance" -> t("category_appearance", languageSetting)
+                        "system" -> t("category_system", languageSetting)
+                        "updates" -> t("category_updates", languageSetting)
+                        else -> ""
+                    }
+
+                    Text(
+                        text = categoryTitle,
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                 }
-                val langLabel = when {
-                    currentLanguage == "de" -> "Deutsch"
-                    currentLanguage == "en" -> "English"
-                    currentLanguage == "zh" -> "中文"
-                    currentLanguage.equals("system", ignoreCase = true) -> t("theme_system", languageSetting)
-                    else -> currentLanguage
+
+                when (category) {
+                    "appearance" -> {
+                        SettingsOptionItem(
+                            icon = Icons.Default.Palette,
+                            title = t("design", languageSetting),
+                            value = themeLabel,
+                            onClick = { showThemeDialog = true }
+                        )
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        SettingsOptionItem(
+                            icon = Icons.Default.ColorLens,
+                            title = t("accent_color", languageSetting),
+                            value = accentLabel,
+                            onClick = { showAccentDialog = true }
+                        )
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        SettingsOptionItem(
+                            icon = Icons.Default.Language,
+                            title = t("language", languageSetting),
+                            value = langLabel,
+                            onClick = { showLanguageDialog = true }
+                        )
+                    }
+
+                    "system" -> {
+                        SettingsOptionItem(
+                            icon = Icons.Default.NewReleases,
+                            title = t("release_channel", languageSetting),
+                            value = releaseChannelLabel,
+                            onClick = { showReleaseChannelDialog = true }
+                        )
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        SettingsOptionItem(
+                            icon = Icons.Default.DeleteSweep,
+                            title = t("auto_delete_apk", languageSetting),
+                            value = if (autoDeleteApk) t("on", languageSetting) else t("off", languageSetting),
+                            onClick = { showAutoDeleteDialog = true }
+                        )
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        SettingsOptionItem(
+                            icon = Icons.Default.LibraryAdd,
+                            title = t("auto_add_apps", languageSetting),
+                            value = if (autoAddApps) t("on", languageSetting) else t("off", languageSetting),
+                            onClick = { showAutoAddDialog = true }
+                        )
+                    }
+
+                    "updates" -> {
+                        SettingsOptionItem(
+                            icon = Icons.Default.Update,
+                            title = t("automatic_updates", languageSetting),
+                            value = if (updatesEnabled) t("on", languageSetting) else t("off", languageSetting),
+                            onClick = { showUpdateDialog = true }
+                        )
+
+                        AnimatedVisibility(
+                            visible = updatesEnabled,
+                            enter = expandVertically() + fadeIn(),
+                            exit = shrinkVertically() + fadeOut()
+                        ) {
+                            Column {
+                                Spacer(modifier = Modifier.height(12.dp))
+                                val storeUpdateNotificationLabel = when (appStoreUpdateNotificationInterval) {
+                                    1 -> t("interval_1min", languageSetting)
+                                    3 -> t("interval_3min", languageSetting)
+                                    5 -> t("interval_5min", languageSetting)
+                                    else -> t("interval_off", languageSetting)
+                                }
+                                SettingsOptionItem(
+                                    icon = Icons.Default.Notifications,
+                                    title = t("app_store_update_notification", languageSetting),
+                                    value = storeUpdateNotificationLabel,
+                                    onClick = { showStoreUpdateNotificationDialog = true }
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        val updateNotificationLabel = when (updateNotificationInterval) {
+                            1 -> t("interval_1min", languageSetting)
+                            3 -> t("interval_3min", languageSetting)
+                            5 -> t("interval_5min", languageSetting)
+                            else -> t("interval_off", languageSetting)
+                        }
+
+                        SettingsOptionItem(
+                            icon = Icons.Default.Notifications,
+                            title = t("update_notification", languageSetting),
+                            value = updateNotificationLabel,
+                            onClick = { showUpdateNotificationDialog = true }
+                        )
+                    }
                 }
-                Text(langLabel, color = MaterialTheme.colorScheme.primary)
-            }
-        }
-
-        Spacer(modifier = Modifier.height(32.dp))
-
-        Text(
-            text = t("category_system", languageSetting),
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Black,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(bottom = 16.dp, start = 4.dp)
-        )
-
-        Button(
-            onClick = { showUpdateDialog = true },
-            modifier = Modifier.fillMaxWidth().height(56.dp),
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-            elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Update, null, tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(12.dp))
-                    Text(t("updates", languageSetting), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
-                }
-                Text(if (updatesEnabled) t("on", languageSetting) else t("off", languageSetting), color = MaterialTheme.colorScheme.primary)
-            }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Button(
-            onClick = { showAutoDeleteDialog = true },
-            modifier = Modifier.fillMaxWidth().height(56.dp),
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-            elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.DeleteSweep, null, tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(12.dp))
-                    Text(t("auto_delete_apk", languageSetting), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
-                }
-                Text(if (autoDeleteApk) t("on", languageSetting) else t("off", languageSetting), color = MaterialTheme.colorScheme.primary)
             }
         }
     }
@@ -1012,12 +1444,13 @@ fun SettingsScreen(
             title = { Text(t("accent_color", languageSetting)) },
             text = {
                 Column {
-                    listOf("Standard", "Blue", "Green", "Red").forEach { color ->
+                    listOf("Standard", "Material3", "Blue", "Green", "Red").forEach { color ->
                         val colorLabel = when(color) {
                             "Standard" -> t("accent_standard", languageSetting)
                             "Blue" -> t("accent_blue", languageSetting)
                             "Green" -> t("accent_green", languageSetting)
                             "Red" -> t("accent_red", languageSetting)
+                            "Material3" -> t("accent_material3", languageSetting)
                             else -> color
                         }
                         Row(
@@ -1113,6 +1546,360 @@ fun SettingsScreen(
         )
     }
 
+    if (showStoreUpdateNotificationDialog) {
+        AlertDialog(
+            onDismissRequest = { showStoreUpdateNotificationDialog = false },
+            title = { Text(t("app_store_update_notification", languageSetting)) },
+            text = {
+                Column {
+                    listOf(
+                        0 to t("interval_off", languageSetting),
+                        1 to t("interval_1min", languageSetting),
+                        3 to t("interval_3min", languageSetting),
+                        5 to t("interval_5min", languageSetting)
+                    ).forEach { (interval, label) ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    showStoreUpdateNotificationDialog = false
+                                    if (interval == 0) {
+                                        onAppStoreUpdateNotificationIntervalChange(0)
+                                    } else {
+                                        pendingInterval = interval
+                                        isConfiguringStoreUpdate = true
+                                        showSetupDialog = true
+                                    }
+                                }
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = appStoreUpdateNotificationInterval == interval,
+                                onClick = {
+                                    showStoreUpdateNotificationDialog = false
+                                    if (interval == 0) {
+                                        onAppStoreUpdateNotificationIntervalChange(0)
+                                    } else {
+                                        pendingInterval = interval
+                                        isConfiguringStoreUpdate = true
+                                        showSetupDialog = true
+                                    }
+                                }
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Text(label)
+                        }
+                    }
+                }
+            },
+            confirmButton = {}
+        )
+    }
+
+    if (showUpdateNotificationDialog) {
+        AlertDialog(
+            onDismissRequest = { showUpdateNotificationDialog = false },
+            title = { Text(t("update_notification_interval", languageSetting)) },
+            text = {
+                Column {
+                    listOf(
+                        0 to t("interval_off", languageSetting),
+                        1 to t("interval_1min", languageSetting),
+                        3 to t("interval_3min", languageSetting),
+                        5 to t("interval_5min", languageSetting)
+                    ).forEach { (interval, label) ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    showUpdateNotificationDialog = false
+                                    if (interval == 0) {
+                                        onUpdateNotificationIntervalChange(0)
+                                    } else {
+                                        pendingInterval = interval
+                                        isConfiguringStoreUpdate = false
+                                        showSetupDialog = true
+                                    }
+                                }
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = updateNotificationInterval == interval,
+                                onClick = {
+                                    showUpdateNotificationDialog = false
+                                    if (interval == 0) {
+                                        onUpdateNotificationIntervalChange(0)
+                                    } else {
+                                        pendingInterval = interval
+                                        isConfiguringStoreUpdate = false
+                                        showSetupDialog = true
+                                    }
+                                }
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Text(label)
+                        }
+                    }
+                }
+            },
+            confirmButton = {}
+        )
+    }
+
+    if (showSetupDialog) {
+        val context = LocalContext.current
+        val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+
+        var hasNotificationPermission by remember {
+            mutableStateOf(
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                } else {
+                    true
+                }
+            )
+        }
+
+        fun checkBatteryUnrestricted(): Boolean {
+            val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+            return pm?.isIgnoringBatteryOptimizations(context.packageName) ?: true
+        }
+
+        var hasUnrestrictedBattery by remember {
+            mutableStateOf(checkBatteryUnrestricted())
+        }
+
+        DisposableEffect(lifecycleOwner) {
+            val observer = LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_RESUME) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        hasNotificationPermission = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                    }
+                    hasUnrestrictedBattery = checkBatteryUnrestricted()
+                }
+            }
+            lifecycleOwner.lifecycle.addObserver(observer)
+            onDispose {
+                lifecycleOwner.lifecycle.removeObserver(observer)
+            }
+        }
+
+        val notificationLauncher = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.RequestPermission()
+        ) { isGranted ->
+            hasNotificationPermission = isGranted
+        }
+
+        fun cancelSetup() {
+            showSetupDialog = false
+            if (isConfiguringStoreUpdate) {
+                onAppStoreUpdateNotificationIntervalChange(0)
+            } else {
+                onUpdateNotificationIntervalChange(0)
+            }
+        }
+
+        AlertDialog(
+            onDismissRequest = {
+                cancelSetup()
+            },
+            title = {
+                Text(
+                    t("setup_title", languageSetting),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (hasNotificationPermission)
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                            else
+                                MaterialTheme.colorScheme.surfaceVariant
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    t("setup_step1_title", languageSetting),
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 14.sp
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Button(
+                                onClick = {
+                                    if (hasNotificationPermission) {
+                                        try {
+                                            val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                                                putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                            }
+                                            context.startActivity(intent)
+                                        } catch (e: Exception) {
+                                            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                                data = Uri.parse("package:${context.packageName}")
+                                            }
+                                            context.startActivity(intent)
+                                        }
+                                    } else {
+                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                            val shouldShowRationale = (context as? ComponentActivity)?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) ?: false
+                                            if (!shouldShowRationale) {
+                                                try {
+                                                    val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                                                        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                                    }
+                                                    context.startActivity(intent)
+                                                } catch (e: Exception) {
+                                                    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                                        data = Uri.parse("package:${context.packageName}")
+                                                    }
+                                                    context.startActivity(intent)
+                                                }
+                                            } else {
+                                                notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                            }
+                                        } else {
+                                            hasNotificationPermission = true
+                                        }
+                                    }
+                                },
+                                colors = if (hasNotificationPermission)
+                                    ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.primary,
+                                        contentColor = MaterialTheme.colorScheme.onPrimary
+                                    )
+                                else
+                                    ButtonDefaults.buttonColors(),
+                                shape = RoundedCornerShape(20.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (hasNotificationPermission) {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(t("setup_btn_manage", languageSetting), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    } else {
+                                        Text(t("setup_step1_btn", languageSetting), fontSize = 12.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (hasUnrestrictedBattery)
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                            else
+                                MaterialTheme.colorScheme.surfaceVariant
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    t("setup_step2_title", languageSetting),
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 14.sp
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Button(
+                                onClick = {
+                                    if (hasUnrestrictedBattery) {
+                                        try {
+                                            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                                data = Uri.parse("package:${context.packageName}")
+                                            }
+                                            context.startActivity(intent)
+                                        } catch (e: Exception) {
+                                        }
+                                    } else {
+                                        try {
+                                            val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                                                data = Uri.parse("package:${context.packageName}")
+                                            }
+                                            context.startActivity(intent)
+                                        } catch (e: Exception) {
+                                            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                                data = Uri.parse("package:${context.packageName}")
+                                            }
+                                            context.startActivity(intent)
+                                        }
+                                    }
+                                },
+                                colors = if (hasUnrestrictedBattery)
+                                    ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.primary,
+                                        contentColor = MaterialTheme.colorScheme.onPrimary
+                                    )
+                                else
+                                    ButtonDefaults.buttonColors(),
+                                shape = RoundedCornerShape(20.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (hasUnrestrictedBattery) {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(t("setup_btn_manage", languageSetting), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    } else {
+                                        Text(t("setup_step2_btn", languageSetting), fontSize = 12.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                if (hasNotificationPermission && hasUnrestrictedBattery) {
+                    Button(
+                        onClick = {
+                            if (isConfiguringStoreUpdate) {
+                                onAppStoreUpdateNotificationIntervalChange(pendingInterval)
+                            } else {
+                                onUpdateNotificationIntervalChange(pendingInterval)
+                            }
+                            showSetupDialog = false
+                        }
+                    ) {
+                        Text(t("setup_confirm", languageSetting))
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { cancelSetup() }
+                ) {
+                    Text(t("cancel", languageSetting))
+                }
+            }
+        )
+    }
+
     if (showAutoDeleteDialog) {
         AlertDialog(
             onDismissRequest = { showAutoDeleteDialog = false },
@@ -1134,23 +1921,177 @@ fun SettingsScreen(
             confirmButton = {}
         )
     }
+
+    if (showAutoAddDialog) {
+        AlertDialog(
+            onDismissRequest = { showAutoAddDialog = false },
+            title = { Text(t("auto_add_apps", languageSetting)) },
+            text = {
+                Column {
+                    listOf(true, false).forEach { enabled ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable { onAutoAddAppsChange(enabled); showAutoAddDialog = false }.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(selected = autoAddApps == enabled, onClick = { onAutoAddAppsChange(enabled); showAutoAddDialog = false })
+                            Spacer(Modifier.width(12.dp))
+                            Text(if (enabled) t("on", languageSetting) else t("off", languageSetting))
+                        }
+                    }
+                }
+            },
+            confirmButton = {}
+        )
+    }
+
+    if (showReleaseChannelDialog) {
+        AlertDialog(
+            onDismissRequest = { showReleaseChannelDialog = false },
+            title = { Text(t("release_channel", languageSetting)) },
+            text = {
+                Column {
+                    listOf("Newest", "Stable", "Pre-Release").forEach { channel ->
+                        val label = when(channel) {
+                            "Newest" -> t("channel_newest", languageSetting)
+                            "Stable" -> t("channel_stable", languageSetting)
+                            "Pre-Release" -> t("channel_prerelease", languageSetting)
+                            else -> channel
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable { onReleaseChannelChange(channel); showReleaseChannelDialog = false }.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(selected = currentReleaseChannel == channel, onClick = { onReleaseChannelChange(channel); showReleaseChannelDialog = false })
+                            Spacer(Modifier.width(12.dp))
+                            Text(label)
+                        }
+                    }
+                }
+            },
+            confirmButton = {}
+        )
+    }
+}
+
+@Composable
+fun SettingsCategoryTile(
+    title: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit
+) {
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().height(60.dp),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .width(60.dp)
+                    .clip(RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp, topEnd = 12.dp, bottomEnd = 12.dp))
+                    .background(color = MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(16.dp))
+            Text(
+                text = title,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.Bold,
+                fontSize = 17.sp
+            )
+        }
+    }
+}
+
+@Composable
+fun SettingsOptionItem(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    value: String,
+    onClick: () -> Unit
+) {
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().height(60.dp),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(24.dp)
+                )
+                Spacer(modifier = Modifier.width(16.dp))
+                Text(
+                    text = title,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp
+                )
+            }
+            Text(
+                text = value,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Medium,
+                fontSize = 14.sp
+            )
+        }
+    }
 }
 
 @Composable
 fun AccountMultiScreen(githubToken: String, codebergToken: String, onGithubTokenSaved: (String) -> Unit, onCodebergTokenSaved: (String) -> Unit, onUsernameClick: (String, String) -> Unit, languageSetting: String, onAppSelected: (OpenSourceApp) -> Unit) {
+    val ghPainter = rememberCachedBitmapPainter("https://github.com/fluidicon.png", "github_logo")
+    val cbPainter = rememberCachedBitmapPainter("https://codeberg.org/assets/img/logo.png", "codeberg_logo")
+
     var selectedPlatform by remember { mutableIntStateOf(0) }
     Column(modifier = Modifier.fillMaxSize()) {
         Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp).height(48.dp), horizontalArrangement = Arrangement.Center) {
             val ghSelected = selectedPlatform == 0
             Surface(modifier = Modifier.weight(1f).fillMaxHeight(), shape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp), color = if (ghSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant, onClick = { selectedPlatform = 0 }) {
                 Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    AsyncImage(model = "https://github.com/fluidicon.png", contentDescription = null, modifier = Modifier.size(20.dp).clip(CircleShape))
+                    if (ghPainter != null) {
+                        androidx.compose.foundation.Image(painter = ghPainter, contentDescription = null, modifier = Modifier.size(20.dp).clip(CircleShape))
+                    } else {
+                        AsyncImage(model = "https://github.com/fluidicon.png", contentDescription = null, modifier = Modifier.size(20.dp).clip(CircleShape))
+                    }
                     Spacer(modifier = Modifier.width(8.dp)); Text("GitHub", fontWeight = FontWeight.Bold, color = if (ghSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
                 }
             }
             Surface(modifier = Modifier.weight(1f).fillMaxHeight(), shape = RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp), color = if (!ghSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant, onClick = { selectedPlatform = 1 }) {
                 Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    AsyncImage(model = "https://codeberg.org/assets/img/logo.png", contentDescription = null, modifier = Modifier.size(20.dp).clip(CircleShape))
+                    if (cbPainter != null) {
+                        androidx.compose.foundation.Image(painter = cbPainter, contentDescription = null, modifier = Modifier.size(20.dp).clip(CircleShape))
+                    } else {
+                        AsyncImage(model = "https://codeberg.org/assets/img/logo.png", contentDescription = null, modifier = Modifier.size(20.dp).clip(CircleShape))
+                    }
                     Spacer(modifier = Modifier.width(8.dp)); Text("Codeberg", fontWeight = FontWeight.Bold, color = if (!ghSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
                 }
             }
@@ -1167,6 +2108,7 @@ fun AccountMultiScreen(githubToken: String, codebergToken: String, onGithubToken
 
 @Composable
 fun AccountScreenDetails(token: String, platformName: String, onTokenSaved: (String) -> Unit, fetchProfile: suspend (String) -> UserProfile?, fetchRepos: suspend (String) -> List<SimpleRepo>, fetchStarred: suspend (String) -> List<SimpleRepo>, updateProfile: suspend (String, String, String) -> Boolean, onUsernameClick: (String, String) -> Unit, languageSetting: String, onAppSelected: (OpenSourceApp) -> Unit) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var tokenInput by remember { mutableStateOf(token) }
     var userProfile by remember { mutableStateOf<UserProfile?>(null) }
@@ -1181,6 +2123,18 @@ fun AccountScreenDetails(token: String, platformName: String, onTokenSaved: (Str
 
     var showTutorialDialog by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
+
+    val userAvatarKey = remember(userProfile?.login, platformName) { "user_avatar_${platformName}_${userProfile?.login ?: "guest"}" }
+    val userAvatarFile = remember(userAvatarKey) { getLocalCachedLogoFile(context, userAvatarKey) }
+    LaunchedEffect(userProfile?.avatarUrl) {
+        val url = userProfile?.avatarUrl
+        if (!url.isNullOrBlank()) {
+            withContext(Dispatchers.IO) {
+                ensureLogoCached(context, url, userAvatarKey)
+            }
+        }
+    }
+    val userAvatarModel: Any = if (userAvatarFile.exists()) userAvatarFile else (userProfile?.avatarUrl ?: "")
 
     LaunchedEffect(token) {
         if (token.isNotBlank()) {
@@ -1207,9 +2161,20 @@ fun AccountScreenDetails(token: String, platformName: String, onTokenSaved: (Str
 
     if (isCheckingToken) { Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(strokeCap = StrokeCap.Round, trackColor = MaterialTheme.colorScheme.surfaceVariant) } }
     else if (userProfile != null && !isEditingToken) {
+        val avatarPainter = rememberCachedBitmapPainter(userProfile?.avatarUrl ?: "", userAvatarKey)
         LazyColumn(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             item {
-                Spacer(modifier = Modifier.height(8.dp)); AsyncImage(model = userProfile!!.avatarUrl, contentDescription = "Avatar", modifier = Modifier.size(100.dp).clip(CircleShape)); Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(8.dp))
+                if (avatarPainter != null) {
+                    androidx.compose.foundation.Image(painter = avatarPainter, contentDescription = "Avatar", modifier = Modifier.size(100.dp).clip(CircleShape), contentScale = ContentScale.Crop)
+                } else if (!userProfile?.avatarUrl.isNullOrBlank()) {
+                    AsyncImage(model = userProfile!!.avatarUrl, contentDescription = "Avatar", modifier = Modifier.size(100.dp).clip(CircleShape), contentScale = ContentScale.Crop)
+                } else {
+                    Box(modifier = Modifier.size(100.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.AccountCircle, null, modifier = Modifier.size(60.dp), tint = Color.Gray)
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(8.dp)) {
                     Text(userProfile!!.name.ifBlank { userProfile!!.login }, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(4.dp)).clickable { editNameInput = userProfile!!.name.ifBlank { userProfile!!.login }; editBioInput = userProfile!!.bio; showEditProfileDialog = true }.padding(horizontal = 4.dp))
                     Text("@${userProfile!!.login}", color = MaterialTheme.colorScheme.primary, fontSize = 16.sp, modifier = Modifier.clip(RoundedCornerShape(4.dp)).clickable { onUsernameClick(userProfile!!.login, platformName) }.padding(horizontal = 4.dp))
@@ -1322,7 +2287,25 @@ fun RepoCard(repo: SimpleRepo, languageSetting: String, onClick: () -> Unit) {
 fun SearchScreen(githubToken: String, codebergToken: String, onAppSelected: (OpenSourceApp) -> Unit, onUserSelected: (String, String, String) -> Unit, languageSetting: String, query: String, onQueryChange: (String) -> Unit, searchResults: List<OpenSourceApp>, onSearchResultsChange: (List<OpenSourceApp>) -> Unit, isLoading: Boolean, onIsLoadingChange: (Boolean) -> Unit, statusMessage: String, onStatusMessageChange: (String) -> Unit, onPerformSearch: (String) -> Unit) {
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         Text(t("search_title", languageSetting), fontSize = 22.sp, fontWeight = FontWeight.Bold); Spacer(modifier = Modifier.height(12.dp))
-        OutlinedTextField(value = query, onValueChange = { onQueryChange(it) }, label = { Text(t("search_hint", languageSetting)) }, modifier = Modifier.fillMaxWidth(), singleLine = true, trailingIcon = { IconButton(onClick = { if (query.isNotBlank()) onPerformSearch(query) }) { Icon(Icons.Default.Search, null) } }); Spacer(modifier = Modifier.height(16.dp))
+        OutlinedTextField(
+            value = query,
+            onValueChange = { onQueryChange(it) },
+            placeholder = { Text(t("search_hint", languageSetting)) },
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(28.dp),
+            singleLine = true,
+            trailingIcon = {
+                IconButton(onClick = { if (query.isNotBlank()) onPerformSearch(query) }) {
+                    Icon(Icons.Default.Search, null)
+                }
+            },
+            colors = OutlinedTextFieldDefaults.colors(
+                unfocusedBorderColor = Color.Transparent,
+                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
+            )
+        ); Spacer(modifier = Modifier.height(16.dp))
         if (isLoading) Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(strokeCap = StrokeCap.Round, trackColor = MaterialTheme.colorScheme.surfaceVariant) }
         else if (statusMessage.isNotEmpty()) Text(statusMessage, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(8.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxSize()) { items(searchResults, key = { it.id }) { app -> AppCard(app = app, onClick = { onAppSelected(app) }) } }
@@ -1434,7 +2417,8 @@ fun AppDetailFullScreen(
     languageSetting: String,
     activeDownloads: MutableMap<String, DownloadInfo>,
     globalScope: CoroutineScope,
-    onSourceCodeClick: (OpenSourceApp, String?) -> Unit
+    onSourceCodeClick: (OpenSourceApp, String?) -> Unit,
+    releaseChannel: String = "Newest"
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -1465,12 +2449,12 @@ fun AppDetailFullScreen(
             val releasesJob = launch {
                 if (app.preFetchedReleases != null) {
                     releases = app.preFetchedReleases
-                    val latestVer = app.preFetchedReleases.firstOrNull()?.version
+                    val latestVer = selectReleaseByChannel(app.preFetchedReleases, releaseChannel)?.version
                     selectedRelease = if (latestVer != null) selectBestAssetForDevice(app.preFetchedReleases.filter { it.version == latestVer }) else null
                 } else {
                     val fetched = fetchReleasesForApp(app, githubToken, codebergToken)
                     releases = fetched
-                    val latestVer = fetched.firstOrNull()?.version
+                    val latestVer = selectReleaseByChannel(fetched, releaseChannel)?.version
                     selectedRelease = if (latestVer != null) selectBestAssetForDevice(fetched.filter { it.version == latestVer }) else null
                 }
             }
@@ -1833,7 +2817,17 @@ fun VersionItem(release: AppRelease, isSelected: Boolean, onClick: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ApkManagerScreen(githubToken: String, codebergToken: String, languageSetting: String, activeDownloads: MutableMap<String, DownloadInfo>, globalScope: CoroutineScope, refreshTrigger: Int) {
+fun ApkManagerScreen(
+    githubToken: String,
+    codebergToken: String,
+    languageSetting: String,
+    activeDownloads: MutableMap<String, DownloadInfo>,
+    globalScope: CoroutineScope,
+    refreshTrigger: Int,
+    releaseChannel: String = "Newest",
+    initialTargetPackageName: String? = null,
+    onNavHandled: () -> Unit = {}
+) {
     val context = LocalContext.current
     var selectedSubTab by rememberSaveable { mutableIntStateOf(0) }
     val expandedRepoKeys = remember { mutableStateMapOf<String, Boolean>() }
@@ -1857,6 +2851,43 @@ fun ApkManagerScreen(githubToken: String, codebergToken: String, languageSetting
     var showUpdatePanel by remember { mutableStateOf<java.io.File?>(null) }
     var showAppUpdatePanel by remember { mutableStateOf<InstalledApp?>(null) }
     var showImportDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(initialTargetPackageName, installedApps) {
+        if (!initialTargetPackageName.isNullOrEmpty()) {
+            selectedSubTab = 1
+            val matchingApp = installedApps.find { it.packageName == initialTargetPackageName }
+            if (matchingApp != null) {
+                showAppUpdatePanel = matchingApp
+                onNavHandled()
+            } else {
+                val pm = context.packageManager
+                val prefs = context.getSharedPreferences("AppPrefs", Context.MODE_PRIVATE)
+                val mapping = prefs.getStringSet("INSTALLED_APPS_META", emptySet()) ?: emptySet()
+                val metaEntry = mapping.find { it.startsWith("$initialTargetPackageName|") }
+                if (metaEntry != null) {
+                    val parts = metaEntry.split("|")
+                    if (parts.size in 4..5) {
+                        val pkg = parts[0]
+                        val platform = parts[1]
+                        val owner = parts[2]
+                        val appName = parts[3]
+                        try {
+                            val info = pm.getPackageInfo(pkg, 0)
+                            val label = info.applicationInfo?.loadLabel(pm)?.toString() ?: pkg
+                            val version = info.versionName ?: ""
+                            val icon = info.applicationInfo?.loadIcon(pm)
+                            showAppUpdatePanel = InstalledApp(pkg, label, version, icon, platform, owner, appName)
+                            onNavHandled()
+                        } catch (e: Exception) {
+                        }
+                    }
+                }
+            }
+        } else if (initialTargetPackageName != null && initialTargetPackageName.isEmpty()) {
+            selectedSubTab = 1
+            onNavHandled()
+        }
+    }
 
     suspend fun refreshFiles() = withContext(Dispatchers.IO) {
         val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
@@ -1887,8 +2918,6 @@ fun ApkManagerScreen(githubToken: String, codebergToken: String, languageSetting
                     val icon = info.applicationInfo?.loadIcon(pm)
                     appList.add(InstalledApp(pkg, label, version, icon, platform, owner, appName))
                 } catch (e: Exception) {
-                    // Even if not currently installed, we might want to show it if we have the meta,
-                    // but the requirement says "checks if app is really installed"
                 }
             }
         }
@@ -1922,28 +2951,21 @@ fun ApkManagerScreen(githubToken: String, codebergToken: String, languageSetting
                 currentFileValid = isApkValid(context, file)
             }
         }
-        val avatarUrl = remember(fileName) {
-            val p = fileName.removeSuffix(".apk").split("_")
-            when (p.getOrNull(0)) {
-                "GitHub" -> if (p.getOrNull(1)?.isNotBlank() == true) "https://github.com/${p[1]}.png" else null
-                "Codeberg" -> "https://codeberg.org/assets/img/logo.png"
-                else -> null
-            }
-        }
+        val avatarModel = rememberPersistentAvatarModel(context, fileName)
         val initialDialogIcon = remember(file.name, file.lastModified()) { getFastCachedApkIcon(context, file) }
         val apkIcon by produceState<Drawable?>(initialValue = initialDialogIcon, key1 = file, key2 = isDownloadingGlobal, key3 = isRepairingLocal) {
             if (!isDownloadingGlobal && !isRepairingLocal && file.exists()) {
                 value = withContext(Dispatchers.IO) { getApkIcon(context, file) }
             }
         }
-        val apkIconPainter = rememberAsyncImagePainter(apkIcon)
+        val dialogIconPainter = rememberDrawablePainter(apkIcon)
 
         AlertDialog(onDismissRequest = { if (!isRepairingLocal) selectedFileForDialog = null }, confirmButton = {}, title = null, text = {
             Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                if (apkIcon != null) {
-                    AsyncImage(model = apkIcon, placeholder = apkIconPainter, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(80.dp).clip(RoundedCornerShape(16.dp)))
-                } else if (avatarUrl != null) {
-                    AsyncImage(model = avatarUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(80.dp).clip(RoundedCornerShape(16.dp)))
+                if (dialogIconPainter != null) {
+                    androidx.compose.foundation.Image(painter = dialogIconPainter, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(80.dp).clip(RoundedCornerShape(16.dp)))
+                } else if (avatarModel != null) {
+                    AsyncImage(model = avatarModel, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(80.dp).clip(RoundedCornerShape(16.dp)))
                 } else {
                     Icon(Icons.Default.Android, null, modifier = Modifier.size(80.dp), tint = Color.Gray)
                 }
@@ -2007,13 +3029,13 @@ fun ApkManagerScreen(githubToken: String, codebergToken: String, languageSetting
                     },
                     modifier = Modifier.align(Alignment.TopEnd).offset(x = 12.dp, y = (-12).dp)
                 ) {
-                    Icon(Icons.Default.Close, null, tint = Color.Gray, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Default.Close, null, tint = Color(0xFFEF5350), modifier = Modifier.size(20.dp))
                 }
 
                 Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    val appIconPainter = rememberAsyncImagePainter(app.icon)
-                    if (app.icon != null) {
-                        AsyncImage(model = app.icon, placeholder = appIconPainter, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(80.dp).clip(RoundedCornerShape(16.dp)))
+                    val appIconPainter = rememberDrawablePainter(app.icon)
+                    if (appIconPainter != null) {
+                        androidx.compose.foundation.Image(painter = appIconPainter, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(80.dp).clip(RoundedCornerShape(16.dp)))
                     } else {
                         Icon(Icons.Default.Android, null, modifier = Modifier.size(80.dp), tint = Color.Gray)
                     }
@@ -2050,23 +3072,20 @@ fun ApkManagerScreen(githubToken: String, codebergToken: String, languageSetting
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                    Text(t("apk_manager_title", languageSetting), fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text(t("apk_manager_subtitle", languageSetting), fontSize = 12.sp, color = Color.Gray)
-                }
+            Row(modifier = Modifier.fillMaxWidth().height(42.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
+                Text(t("apk_manager_title", languageSetting), fontSize = 22.sp, fontWeight = FontWeight.Bold, softWrap = false, modifier = Modifier.weight(1f).padding(end = 6.dp))
 
                 Row(
                     modifier = Modifier
                         .width(160.dp)
-                        .height(38.dp)
-                        .clip(RoundedCornerShape(19.dp))
+                        .height(42.dp)
+                        .clip(RoundedCornerShape(21.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                 ) {
                     Surface(
                         onClick = { selectedSubTab = 0 },
                         color = if (selectedSubTab == 0) MaterialTheme.colorScheme.primary else Color.Transparent,
-                        shape = RoundedCornerShape(19.dp),
+                        shape = RoundedCornerShape(21.dp),
                         modifier = Modifier.weight(1f).fillMaxHeight()
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -2076,7 +3095,7 @@ fun ApkManagerScreen(githubToken: String, codebergToken: String, languageSetting
                     Surface(
                         onClick = { selectedSubTab = 1 },
                         color = if (selectedSubTab == 1) MaterialTheme.colorScheme.primary else Color.Transparent,
-                        shape = RoundedCornerShape(19.dp),
+                        shape = RoundedCornerShape(21.dp),
                         modifier = Modifier.weight(1f).fillMaxHeight()
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -2144,13 +3163,7 @@ fun ApkManagerScreen(githubToken: String, codebergToken: String, languageSetting
                                     val fileName = newestFile.name
                                     val parts = fileName.removeSuffix(".apk").split("_")
                                     val isDownloading = activeDownloads[fileName]?.isDownloading == true
-                                    val avatarUrl = remember(newestFile.name) {
-                                        when (parts.getOrNull(0)) {
-                                            "GitHub" -> if (parts.getOrNull(1)?.isNotBlank() == true) "https://github.com/${parts[1]}.png" else null
-                                            "Codeberg" -> "https://codeberg.org/assets/img/logo.png"
-                                            else -> null
-                                        }
-                                    }
+                                    val avatarModel = rememberPersistentAvatarModel(context, newestFile.name)
                                     val isValid by produceState(initialValue = true, key1 = newestFile, key2 = isDownloading) {
                                         if (!isDownloading) value = withContext(Dispatchers.IO) { isApkValid(context, newestFile) }
                                     }
@@ -2172,16 +3185,17 @@ fun ApkManagerScreen(githubToken: String, codebergToken: String, languageSetting
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Box(modifier = Modifier.size(44.dp).clip(RoundedCornerShape(8.dp))) {
-                                                if (apkIcon != null) {
+                                                val cardIconPainter = rememberDrawablePainter(apkIcon)
+                                                if (cardIconPainter != null) {
                                                     androidx.compose.foundation.Image(
-                                                        painter = rememberAsyncImagePainter(apkIcon),
+                                                        painter = cardIconPainter,
                                                         contentDescription = null,
                                                         contentScale = ContentScale.Crop,
                                                         modifier = Modifier.fillMaxSize()
                                                     )
-                                                } else if (avatarUrl != null) {
+                                                } else if (avatarModel != null) {
                                                     AsyncImage(
-                                                        model = avatarUrl,
+                                                        model = avatarModel,
                                                         contentDescription = null,
                                                         contentScale = ContentScale.Crop,
                                                         modifier = Modifier.fillMaxSize()
@@ -2213,13 +3227,7 @@ fun ApkManagerScreen(githubToken: String, codebergToken: String, languageSetting
                                             val fileName = newestFile.name
                                             val parts = fileName.removeSuffix(".apk").split("_")
                                             val isDownloading = activeDownloads[fileName]?.isDownloading == true
-                                            val avatarUrl = remember(newestFile.name) {
-                                                when (parts.getOrNull(0)) {
-                                                    "GitHub" -> if (parts.getOrNull(1)?.isNotBlank() == true) "https://github.com/${parts[1]}.png" else null
-                                                    "Codeberg" -> "https://codeberg.org/assets/img/logo.png"
-                                                    else -> null
-                                                }
-                                            }
+                                            val avatarModel = rememberPersistentAvatarModel(context, newestFile.name)
                                             val isValid by produceState(initialValue = true, key1 = newestFile, key2 = isDownloading) {
                                                 if (!isDownloading) value = withContext(Dispatchers.IO) { isApkValid(context, newestFile) }
                                             }
@@ -2242,16 +3250,17 @@ fun ApkManagerScreen(githubToken: String, codebergToken: String, languageSetting
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 Box(modifier = Modifier.size(44.dp).clip(RoundedCornerShape(8.dp))) {
-                                                    if (groupIcon != null) {
+                                                    val groupIconPainter = rememberDrawablePainter(groupIcon)
+                                                    if (groupIconPainter != null) {
                                                         androidx.compose.foundation.Image(
-                                                            painter = rememberAsyncImagePainter(groupIcon),
+                                                            painter = groupIconPainter,
                                                             contentDescription = null,
                                                             contentScale = ContentScale.Crop,
                                                             modifier = Modifier.fillMaxSize()
                                                         )
-                                                    } else if (avatarUrl != null) {
+                                                    } else if (avatarModel != null) {
                                                         AsyncImage(
-                                                            model = avatarUrl,
+                                                            model = avatarModel,
                                                             contentDescription = null,
                                                             contentScale = ContentScale.Crop,
                                                             modifier = Modifier.fillMaxSize()
@@ -2321,13 +3330,7 @@ fun ApkManagerScreen(githubToken: String, codebergToken: String, languageSetting
                                                         val itemFileName = file.name
                                                         val itemParts = itemFileName.removeSuffix(".apk").split("_")
                                                         val isItemDownloading = activeDownloads[itemFileName]?.isDownloading == true
-                                                        val itemAvatarUrl = remember(file.name) {
-                                                            when (itemParts.getOrNull(0)) {
-                                                                "GitHub" -> if (itemParts.getOrNull(1)?.isNotBlank() == true) "https://github.com/${itemParts[1]}.png" else null
-                                                                "Codeberg" -> "https://codeberg.org/assets/img/logo.png"
-                                                                else -> null
-                                                            }
-                                                        }
+                                                        val itemAvatarModel = rememberPersistentAvatarModel(context, file.name)
                                                         val isItemValid by produceState(initialValue = true, key1 = file, key2 = isItemDownloading) {
                                                             if (!isItemDownloading) value = withContext(Dispatchers.IO) { isApkValid(context, file) }
                                                         }
@@ -2349,16 +3352,17 @@ fun ApkManagerScreen(githubToken: String, codebergToken: String, languageSetting
                                                             verticalAlignment = Alignment.CenterVertically
                                                         ) {
                                                             Box(modifier = Modifier.size(36.dp).clip(RoundedCornerShape(8.dp))) {
-                                                                if (itemApkIcon != null) {
+                                                                val subItemIconPainter = rememberDrawablePainter(itemApkIcon)
+                                                                if (subItemIconPainter != null) {
                                                                     androidx.compose.foundation.Image(
-                                                                        painter = rememberAsyncImagePainter(itemApkIcon),
+                                                                        painter = subItemIconPainter,
                                                                         contentDescription = null,
                                                                         contentScale = ContentScale.Crop,
                                                                         modifier = Modifier.fillMaxSize()
                                                                     )
-                                                                } else if (itemAvatarUrl != null) {
+                                                                } else if (itemAvatarModel != null) {
                                                                     AsyncImage(
-                                                                        model = itemAvatarUrl,
+                                                                        model = itemAvatarModel,
                                                                         contentDescription = null,
                                                                         contentScale = ContentScale.Crop,
                                                                         modifier = Modifier.fillMaxSize()
@@ -2405,11 +3409,23 @@ fun ApkManagerScreen(githubToken: String, codebergToken: String, languageSetting
                     } else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxSize()) { items(installedApps, key = { it.packageName }) { app ->
                         Card(modifier = Modifier.fillMaxWidth().clickable { selectedAppForDialog = app }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                             Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Box(modifier = Modifier.size(44.dp).clip(RoundedCornerShape(8.dp))) {
-                                    if (app.icon != null) {
-                                        androidx.compose.foundation.Image(painter = rememberAsyncImagePainter(app.icon), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                                    } else {
-                                        Icon(Icons.Default.Android, null, modifier = Modifier.fillMaxSize(), tint = Color.Gray)
+                                val isChecking = app.packageName !in appUpdatesMap
+                                Box(modifier = Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                                    Box(modifier = Modifier.size(44.dp).clip(RoundedCornerShape(8.dp))) {
+                                        if (app.icon != null) {
+                                            androidx.compose.foundation.Image(painter = rememberAsyncImagePainter(app.icon), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                        } else {
+                                            Icon(Icons.Default.Android, null, modifier = Modifier.fillMaxSize(), tint = Color.Gray)
+                                        }
+                                    }
+                                    if (isChecking) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.requiredSize(54.dp),
+                                            color = Color.White,
+                                            strokeWidth = 2.5.dp,
+                                            strokeCap = StrokeCap.Round,
+                                            trackColor = Color.Transparent
+                                        )
                                     }
                                 }
                                 Spacer(modifier = Modifier.width(12.dp));
@@ -2426,14 +3442,7 @@ fun ApkManagerScreen(githubToken: String, codebergToken: String, languageSetting
                                                        else if (app.platform == "Codeberg") fetchCodebergReleases(app.owner, app.appName, codebergToken)
                                                        else emptyList()
 
-                                            val currentRelease = rels.find { it.version.trim().removePrefix("v") == app.version.trim().removePrefix("v") }
-                                            val currentIsPre = (currentRelease?.isPreRelease == true) || app.version.contains("-")
-
-                                            val latest = if (currentIsPre) {
-                                                rels.firstOrNull()
-                                            } else {
-                                                rels.firstOrNull { !it.isPreRelease } ?: rels.firstOrNull()
-                                            }
+                                            val latest = selectReleaseByChannel(rels, releaseChannel)
 
                                             val isNewer = latest != null && isNewerVersion(app.version, latest.version)
                                             withContext(Dispatchers.Main) {
@@ -2497,14 +3506,14 @@ fun ApkManagerScreen(githubToken: String, codebergToken: String, languageSetting
         val appName = parts.getOrNull(2) ?: ""
         val version = parts.getOrNull(3) ?: ""
 
-        AppUpdatePanelDialog(platform, owner, appName, version, githubToken, codebergToken, languageSetting, context, fileName, file, activeDownloads, globalScope, onRefresh = { globalScope.launch { refreshFiles(); refreshInstalledApps() } }, onDismiss = { showUpdatePanel = null }, onOpenApkDetail = { selectedFileForDialog = it }, onDownloadStarted = { selectedSubTab = 0 })
+        AppUpdatePanelDialog(platform, owner, appName, version, githubToken, codebergToken, languageSetting, context, fileName, file, activeDownloads, globalScope, onRefresh = { globalScope.launch { refreshFiles(); refreshInstalledApps() } }, onDismiss = { showUpdatePanel = null }, onOpenApkDetail = { selectedFileForDialog = it }, onDownloadStarted = { selectedSubTab = 0 }, releaseChannel = releaseChannel)
     }
 
     if (showAppUpdatePanel != null) {
         val app = showAppUpdatePanel!!
         val appVersion = try { context.packageManager.getPackageInfo(app.packageName, 0).versionName ?: app.version } catch (e: Exception) { app.version }
         val fileName = "${app.platform}_${app.owner}_${app.appName}_${appVersion}.apk"
-        AppUpdatePanelDialog(app.platform, app.owner, app.appName, appVersion, githubToken, codebergToken, languageSetting, context, fileName, null, activeDownloads, globalScope, onRefresh = { globalScope.launch { refreshFiles(); refreshInstalledApps() } }, onDismiss = { showAppUpdatePanel = null }, onOpenApkDetail = { selectedFileForDialog = it; selectedSubTab = 0 }, onDownloadStarted = { selectedSubTab = 0 })
+        AppUpdatePanelDialog(app.platform, app.owner, app.appName, appVersion, githubToken, codebergToken, languageSetting, context, fileName, null, activeDownloads, globalScope, onRefresh = { globalScope.launch { refreshFiles(); refreshInstalledApps() } }, onDismiss = { showAppUpdatePanel = null }, onOpenApkDetail = { selectedFileForDialog = it; selectedSubTab = 0 }, onDownloadStarted = { selectedSubTab = 0 }, releaseChannel = releaseChannel)
     }
 }
 
@@ -2517,7 +3526,8 @@ fun AppUpdatePanelDialog(
     activeDownloads: MutableMap<String, DownloadInfo>, globalScope: CoroutineScope,
     onRefresh: () -> Unit, onDismiss: () -> Unit,
     onOpenApkDetail: (java.io.File) -> Unit = {},
-    onDownloadStarted: () -> Unit = {}
+    onDownloadStarted: () -> Unit = {},
+    releaseChannel: String = "Newest"
 ) {
     var latestRelease by remember { mutableStateOf<AppRelease?>(null) }
     var isSearching by remember { mutableStateOf(true) }
@@ -2527,14 +3537,7 @@ fun AppUpdatePanelDialog(
         else if (platform == "Codeberg") fetchCodebergReleases(owner, appName, codebergToken)
         else emptyList()
 
-        val currentRelease = rels.find { it.version.trim().removePrefix("v") == version.trim().removePrefix("v") }
-        val currentIsPre = (currentRelease?.isPreRelease == true) || version.contains("-")
-
-        latestRelease = if (currentIsPre) {
-            rels.firstOrNull()
-        } else {
-            rels.firstOrNull { !it.isPreRelease } ?: rels.firstOrNull()
-        }
+        latestRelease = selectReleaseByChannel(rels, releaseChannel)
         isSearching = false
     }
 
@@ -2755,7 +3758,7 @@ fun FullRepoListScreen(owner: String, title: String, token: String, platform: St
     var repoToRename by remember { mutableStateOf<SimpleRepo?>(null) }; var renameRepoNameInput by remember { mutableStateOf("") }
     var newRepoName by remember { mutableStateOf("") }; var newRepoDesc by remember { mutableStateOf("") }; var isPrivate by remember { mutableStateOf(false) }
     fun refresh() { scope.launch {
-        isLoading = true; statusText = if (appsOnly) t("search_apps_hint", languageSetting) else ""
+        isLoading = true; statusText = if (appsOnly) t("loading_profile", languageSetting) else ""
         val profile = if (platform == "GitHub") fetchGitHubProfile(token, owner) else fetchCodebergProfile(token, owner)
         if (profile != null) {
             userProfile = profile
@@ -2770,8 +3773,8 @@ fun FullRepoListScreen(owner: String, title: String, token: String, platform: St
     var currentlySwipedRepoByUrl by remember { mutableStateOf<String?>(null) }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text(title) }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("cancel", languageSetting)) } }, actions = { IconButton(onClick = { refresh() }) { Icon(Icons.Default.Refresh, null) } }) },
-        floatingActionButton = { if (isOwnProfile && platform == "GitHub") FloatingActionButton(onClick = { showCreateDialog = true }) { Icon(Icons.Default.Add, null) } }
+        topBar = { TopAppBar(title = { Text(title) }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("cancel", languageSetting)) } }) },
+        floatingActionButton = { if (isOwnProfile) FloatingActionButton(onClick = { showCreateDialog = true }) { Icon(Icons.Default.Add, null) } }
     ) { padding ->
         if (isLoading) Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { Column(horizontalAlignment = Alignment.CenterHorizontally) { CircularProgressIndicator(strokeCap = StrokeCap.Round, trackColor = MaterialTheme.colorScheme.surfaceVariant); if (statusText.isNotEmpty()) { Spacer(Modifier.height(16.dp)); Text(statusText, color = Color.Gray) } } }
         else LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
@@ -2909,7 +3912,7 @@ fun FullRepoListScreen(owner: String, title: String, token: String, platform: St
                 }
             }
         }
-        if (showCreateDialog) AlertDialog(onDismissRequest = { showCreateDialog = false }, title = { Text(t("new_github_project", languageSetting)) }, text = { Column { OutlinedTextField(value = newRepoName, onValueChange = { newRepoName = it }, label = { Text(t("project_name", languageSetting)) }); Spacer(modifier = Modifier.height(8.dp)); OutlinedTextField(value = newRepoDesc, onValueChange = { newRepoDesc = it }, label = { Text(t("description", languageSetting)) }); Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(checked = isPrivate, onCheckedChange = { isPrivate = it }); Text(t("private_repository", languageSetting)) } } }, confirmButton = { Button(onClick = { scope.launch { if (createGitHubRepo(token, newRepoName, newRepoDesc, isPrivate)) { showCreateDialog = false; refresh() } } }) { Text(t("create", languageSetting)) } }, dismissButton = { TextButton(onClick = { showCreateDialog = false }) { Text(t("cancel", languageSetting)) } })
+        if (showCreateDialog) AlertDialog(onDismissRequest = { showCreateDialog = false }, title = { Text(t("new_github_project", languageSetting).replace("GitHub", platform)) }, text = { Column { OutlinedTextField(value = newRepoName, onValueChange = { newRepoName = it }, label = { Text(t("project_name", languageSetting)) }); Spacer(modifier = Modifier.height(8.dp)); OutlinedTextField(value = newRepoDesc, onValueChange = { newRepoDesc = it }, label = { Text(t("description", languageSetting)) }); Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(checked = isPrivate, onCheckedChange = { isPrivate = it }); Text(t("private_repository", languageSetting)) } } }, confirmButton = { Button(onClick = { scope.launch { val success = if (platform == "GitHub") createGitHubRepo(token, newRepoName, newRepoDesc, isPrivate) else createCodebergRepo(token, newRepoName, newRepoDesc, isPrivate); if (success) { showCreateDialog = false; refresh() } } }) { Text(t("create", languageSetting)) } }, dismissButton = { TextButton(onClick = { showCreateDialog = false }) { Text(t("cancel", languageSetting)) } })
         if (repoToDelete != null) AlertDialog(onDismissRequest = { repoToDelete = null }, title = { Text(t("delete_project_title", languageSetting)) }, text = { Text(t("delete_project_confirm", languageSetting).replace("%s", repoToDelete!!.name)) }, confirmButton = { Button(onClick = { val r = repoToDelete!!; repoToDelete = null; scope.launch { if (if (platform == "GitHub") deleteGitHubRepo(token, owner, r.name) else deleteCodebergRepo(token, owner, r.name)) refresh() } }, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) { Text(t("yes_delete", languageSetting)) } }, dismissButton = { TextButton(onClick = { repoToDelete = null }) { Text(t("cancel", languageSetting)) } })
         if (repoToRename != null) AlertDialog(onDismissRequest = { repoToRename = null }, title = { Text(t("rename_project_title", languageSetting)) }, text = { Column { OutlinedTextField(value = renameRepoNameInput, onValueChange = { renameRepoNameInput = it }, label = { Text(t("new_name", languageSetting)) }) } }, confirmButton = { Button(onClick = { val r = repoToRename!!; repoToRename = null; scope.launch { if (if (platform == "GitHub") renameGitHubRepo(token, owner, r.name, renameRepoNameInput) else renameCodebergRepo(token, owner, r.name, renameRepoNameInput)) refresh() } }) { Text(t("rename", languageSetting)) } }, dismissButton = { TextButton(onClick = { repoToRename = null }) { Text(t("cancel", languageSetting)) } })
 
@@ -3015,8 +4018,22 @@ fun ProjectFilesScreen(
     onBranchChange: (String) -> Unit
 ) {
     val context = LocalContext.current; val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
     var currentPath by remember { mutableStateOf("") }
     var files by remember { mutableStateOf<List<ProjectFile>>(emptyList()) }; var isLoading by remember { mutableStateOf(true) }
+
+    var selectedItemForMenu by remember { mutableStateOf<ProjectFile?>(null) }
+    var menuTouchOffset by remember { mutableStateOf(DpOffset.Zero) }
+    var itemToRename by remember { mutableStateOf<ProjectFile?>(null) }
+    var itemToDelete by remember { mutableStateOf<ProjectFile?>(null) }
+    var renameInputText by remember { mutableStateOf("") }
+    var isOperating by remember { mutableStateOf(false) }
+
+    var showCreateChoiceDialog by remember { mutableStateOf(false) }
+    var showCreateFileDialog by remember { mutableStateOf(false) }
+    var showCreateFolderDialog by remember { mutableStateOf(false) }
+    var newFileNameInput by remember { mutableStateOf("") }
+    var newFolderNameInput by remember { mutableStateOf("") }
 
     var branches by remember { mutableStateOf<List<String>>(emptyList()) }
     var showBranchDropdown by remember { mutableStateOf(false) }
@@ -3232,26 +4249,323 @@ fun ProjectFilesScreen(
                 }
             )
         },
-        floatingActionButton = { FloatingActionButton(onClick = { picker.launch("*/*") }) { Icon(Icons.Default.UploadFile, null) } }
+        floatingActionButton = {
+            Column(horizontalAlignment = Alignment.End) {
+                FloatingActionButton(
+                    onClick = { showCreateChoiceDialog = true },
+                    containerColor = MaterialTheme.colorScheme.primaryContainer
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = if (languageSetting == "de") "Datei erstellen" else "Create file")
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                FloatingActionButton(
+                    onClick = { picker.launch("*/*") }
+                ) {
+                    Icon(Icons.Default.UploadFile, contentDescription = if (languageSetting == "de") "Datei hochladen" else "Upload file")
+                }
+            }
+        }
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             LazyColumn(Modifier.fillMaxSize()) {
                 items(files) { f ->
-                    ListItem(
-                        headlineContent = { Text(f.name) },
-                        leadingContent = { Icon(if (f.type == "dir") Icons.Default.Folder else Icons.Default.Description, null, tint = if (f.type == "dir") Color.Cyan else Color.Gray) },
-                        modifier = Modifier.clickable {
-                            if (f.type == "dir") currentPath = f.path
-                            else onFileClick(f)
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        ListItem(
+                            headlineContent = { Text(f.name) },
+                            leadingContent = { Icon(if (f.type == "dir") Icons.Default.Folder else Icons.Default.Description, null, tint = if (f.type == "dir") Color.Cyan else Color.Gray) },
+                            modifier = Modifier.combinedClickable(
+                                onClick = {
+                                    if (f.type == "dir") currentPath = f.path
+                                    else onFileClick(f)
+                                },
+                                onLongClick = {
+                                    selectedItemForMenu = f
+                                }
+                            )
+                        )
+                        Box(modifier = Modifier.align(Alignment.TopEnd)) {
+                            DropdownMenu(
+                                expanded = selectedItemForMenu == f,
+                                onDismissRequest = { selectedItemForMenu = null },
+                                offset = DpOffset((-16).dp, 0.dp)
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text(if (languageSetting == "de") "Umbenennen" else "Rename") },
+                                    leadingIcon = { Icon(Icons.Default.Edit, null, tint = MaterialTheme.colorScheme.primary) },
+                                    onClick = {
+                                        selectedItemForMenu = null
+                                        itemToRename = f
+                                        renameInputText = f.name
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(if (languageSetting == "de") "Löschen" else "Delete", color = MaterialTheme.colorScheme.error) },
+                                    leadingIcon = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error) },
+                                    onClick = {
+                                        selectedItemForMenu = null
+                                        itemToDelete = f
+                                    }
+                                )
+                            }
                         }
-                    )
+                    }
                     HorizontalDivider(thickness = 0.5.dp, color = Color.Gray.copy(alpha = 0.1f))
                 }
             }
-            if (isLoading) {
+            if (isLoading || isOperating) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(strokeCap = StrokeCap.Round, trackColor = MaterialTheme.colorScheme.surfaceVariant)
                 }
+            }
+
+            if (itemToDelete != null) {
+                val targetFile = itemToDelete!!
+                val isDir = targetFile.type == "dir"
+                val isDe = languageSetting == "de"
+
+                val titleText = if (isDe) {
+                    if (isDir) "Ordner löschen" else "Datei löschen"
+                } else {
+                    if (isDir) "Delete folder" else "Delete file"
+                }
+
+                val bodyText = if (isDe) {
+                    if (isDir) "Möchtest du den Ordner wirklich löschen?"
+                    else "Möchtest du die Datei wirklich löschen?"
+                } else {
+                    if (isDir) "Do you really want to delete the folder?"
+                    else "Do you really want to delete the file?"
+                }
+
+                AlertDialog(
+                    onDismissRequest = { itemToDelete = null },
+                    title = { Text(titleText) },
+                    text = { Text(bodyText) },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                itemToDelete = null
+                                isOperating = true
+                                scope.launch {
+                                    if (targetFile.type == "dir") {
+                                        deleteFolderFromPlatform(token, repo.owner, repo.name, platform, targetFile.path, selectedBranch, languageSetting)
+                                    } else {
+                                        deleteFileFromPlatform(token, repo.owner, repo.name, platform, targetFile.path, targetFile.sha, selectedBranch, languageSetting)
+                                    }
+                                    refreshFiles()
+                                    isOperating = false
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                        ) {
+                            Text(if (isDe) "Ja, löschen" else "Yes, delete")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { itemToDelete = null }) {
+                            Text(t("cancel", languageSetting))
+                        }
+                    }
+                )
+            }
+
+            if (itemToRename != null) {
+                val targetFile = itemToRename!!
+                AlertDialog(
+                    onDismissRequest = { itemToRename = null },
+                    title = { Text(if (languageSetting == "de") "Umbenennen" else "Rename") },
+                    text = {
+                        OutlinedTextField(
+                            value = renameInputText,
+                            onValueChange = { renameInputText = it },
+                            singleLine = true,
+                            label = { Text(if (languageSetting == "de") "Neuer Name" else "New Name") }
+                        )
+                    },
+                    confirmButton = {
+                        Button(onClick = {
+                            val newName = renameInputText.trim()
+                            itemToRename = null
+                            if (newName.isNotBlank() && newName != targetFile.name) {
+                                isOperating = true
+                                scope.launch {
+                                    val parentPath = if (currentPath.isEmpty()) "" else "$currentPath/"
+                                    val newPath = "$parentPath$newName"
+                                    if (targetFile.type == "dir") {
+                                        renameFolderFromPlatform(token, repo.owner, repo.name, platform, targetFile.path, newPath, selectedBranch, languageSetting)
+                                    } else {
+                                        renameFileFromPlatform(token, repo.owner, repo.name, platform, targetFile.path, targetFile.sha, newPath, selectedBranch, languageSetting)
+                                    }
+                                    refreshFiles()
+                                    isOperating = false
+                                }
+                            }
+                        }) {
+                            Text("OK")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { itemToRename = null }) {
+                            Text(t("cancel", languageSetting))
+                        }
+                    }
+                )
+            }
+
+            if (showCreateChoiceDialog) {
+                AlertDialog(
+                    onDismissRequest = { showCreateChoiceDialog = false },
+                    title = { Text(if (languageSetting == "de") "Erstellen" else "Create") },
+                    text = {
+                        Column {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable {
+                                        showCreateChoiceDialog = false
+                                        showCreateFileDialog = true
+                                    }
+                                    .padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Default.Description, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Text(
+                                    text = if (languageSetting == "de") "Datei" else "File",
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable {
+                                        showCreateChoiceDialog = false
+                                        showCreateFolderDialog = true
+                                    }
+                                    .padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Default.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Text(
+                                    text = if (languageSetting == "de") "Ordner" else "Folder",
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
+                    },
+                    confirmButton = {},
+                    dismissButton = {
+                        TextButton(onClick = { showCreateChoiceDialog = false }) {
+                            Text(t("cancel", languageSetting))
+                        }
+                    }
+                )
+            }
+
+            if (showCreateFolderDialog) {
+                AlertDialog(
+                    onDismissRequest = { showCreateFolderDialog = false },
+                    title = { Text(if (languageSetting == "de") "Neuen Ordner erstellen" else "Create new folder") },
+                    text = {
+                        Column {
+                            OutlinedTextField(
+                                value = newFolderNameInput,
+                                onValueChange = { newFolderNameInput = it },
+                                singleLine = true,
+                                label = { Text(if (languageSetting == "de") "Ordnername" else "Folder name") },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                val folderName = newFolderNameInput.trim().removeSuffix("/")
+                                if (folderName.isNotBlank()) {
+                                    showCreateFolderDialog = false
+                                    newFolderNameInput = ""
+                                    isOperating = true
+                                    scope.launch {
+                                        val parentPath = if (currentPath.isEmpty()) "" else "$currentPath/"
+                                        val fullPath = "$parentPath$folderName/.gitkeep"
+                                        val base64Empty = Base64.encodeToString("".toByteArray(), Base64.NO_WRAP)
+                                        uploadFileToPlatform(token, repo.owner, repo.name, fullPath, base64Empty, platform, languageSetting, selectedBranch)
+                                        refreshFiles()
+                                        isOperating = false
+                                    }
+                                }
+                            }
+                        ) {
+                            Text(if (languageSetting == "de") "Erstellen" else "Create")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(
+                            onClick = {
+                                showCreateFolderDialog = false
+                                newFolderNameInput = ""
+                            }
+                        ) {
+                            Text(t("cancel", languageSetting))
+                        }
+                    }
+                )
+            }
+
+            if (showCreateFileDialog) {
+                AlertDialog(
+                    onDismissRequest = { showCreateFileDialog = false },
+                    title = { Text(if (languageSetting == "de") "Neue Datei erstellen" else "Create new file") },
+                    text = {
+                        Column {
+                            OutlinedTextField(
+                                value = newFileNameInput,
+                                onValueChange = { newFileNameInput = it },
+                                singleLine = true,
+                                label = { Text(if (languageSetting == "de") "Dateiname" else "Filename") },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                val fullFileName = newFileNameInput.trim()
+                                if (fullFileName.isNotBlank()) {
+                                    showCreateFileDialog = false
+                                    newFileNameInput = ""
+                                    isOperating = true
+                                    scope.launch {
+                                        val parentPath = if (currentPath.isEmpty()) "" else "$currentPath/"
+                                        val fullPath = "$parentPath$fullFileName"
+                                        val base64Empty = Base64.encodeToString("".toByteArray(), Base64.NO_WRAP)
+                                        uploadFileToPlatform(token, repo.owner, repo.name, fullPath, base64Empty, platform, languageSetting, selectedBranch)
+                                        refreshFiles()
+                                        isOperating = false
+                                    }
+                                }
+                            }
+                        ) {
+                            Text(if (languageSetting == "de") "Erstellen" else "Create")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(
+                            onClick = {
+                                showCreateFileDialog = false
+                                newFileNameInput = ""
+                            }
+                        ) {
+                            Text(t("cancel", languageSetting))
+                        }
+                    }
+                )
             }
 
             if (uploadQueue.isNotEmpty() && currentUploadIndex < uploadQueue.size) {
@@ -3498,6 +4812,14 @@ fun VideoPlayerComponent(url: String, modifier: Modifier = Modifier) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CodeEditorScreen(repo: SimpleRepo, file: ProjectFile, token: String, platform: String, onBack: () -> Unit, languageSetting: String, branch: String? = null) {
+    if (isImageFile(file.name)) {
+        val imageUrl = file.downloadUrl ?: ""
+        if (imageUrl.isNotBlank()) {
+            ImageZoomScreen(imageUrl = imageUrl, onDismiss = onBack)
+        }
+        return
+    }
+
     val scope = rememberCoroutineScope()
     var text by remember { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(true) }
@@ -3513,7 +4835,7 @@ fun CodeEditorScreen(repo: SimpleRepo, file: ProjectFile, token: String, platfor
     BackHandler { onBack() }
 
     LaunchedEffect(Unit) {
-        if (!isImageFile(file.name) && !isVideoOrGifFile(file.name)) {
+        if (!isVideoOrGifFile(file.name)) {
             text = fetchFileContent(token, repo.owner, repo.name, file.path, platform, branch) ?: ""
         }
         isLoading = false
@@ -3581,19 +4903,8 @@ fun CodeEditorScreen(repo: SimpleRepo, file: ProjectFile, token: String, platfor
                     }
                 } else if (isImageFile(file.name)) {
                     val imageUrl = file.downloadUrl ?: ""
-                    var isImageLoading by remember { mutableStateOf(true) }
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        AsyncImage(
-                            model = imageUrl,
-                            contentDescription = null,
-                            modifier = Modifier.fillMaxSize().padding(16.dp),
-                            contentScale = ContentScale.Fit,
-                            onSuccess = { isImageLoading = false },
-                            onError = { isImageLoading = false }
-                        )
-                        if (isImageLoading) {
-                            CircularProgressIndicator(color = accentColor, modifier = Modifier.size(48.dp), strokeCap = StrokeCap.Round, trackColor = accentColor.copy(alpha = 0.2f))
-                        }
+                    if (imageUrl.isNotBlank()) {
+                        ImageZoomScreen(imageUrl = imageUrl, onDismiss = { onBack() })
                     }
                 } else {
                     Row(modifier = Modifier.fillMaxSize()) {
@@ -3743,47 +5054,17 @@ fun SourceCodeBrowserScreen(
         }
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
-            if (files.isNotEmpty()) {
-                androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-                    columns = androidx.compose.foundation.lazy.grid.GridCells.Adaptive(160.dp),
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(files.size) { index ->
-                        val f = files[index]
-                        ElevatedCard(
-                            onClick = {
-                                if (f.type == "dir") currentPath = f.path
-                                else onFileClick(f)
-                            },
-                            modifier = Modifier.fillMaxWidth().aspectRatio(1.2f),
-                            colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
-                        ) {
-                            Column(
-                                modifier = Modifier.fillMaxSize().padding(12.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                Icon(
-                                    if (f.type == "dir") Icons.Default.Folder else Icons.Default.Description,
-                                    null,
-                                    modifier = Modifier.size(48.dp),
-                                    tint = if (f.type == "dir") Color.Cyan else Color.Gray
-                                )
-                                Spacer(Modifier.height(12.dp))
-                                Text(
-                                    text = f.name,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
+            LazyColumn(Modifier.fillMaxSize()) {
+                items(files) { f ->
+                    ListItem(
+                        headlineContent = { Text(f.name) },
+                        leadingContent = { Icon(if (f.type == "dir") Icons.Default.Folder else Icons.Default.Description, null, tint = if (f.type == "dir") Color.Cyan else Color.Gray) },
+                        modifier = Modifier.clickable {
+                            if (f.type == "dir") currentPath = f.path
+                            else onFileClick(f)
                         }
-                    }
+                    )
+                    HorizontalDivider(thickness = 0.5.dp, color = Color.Gray.copy(alpha = 0.1f))
                 }
             }
             if (isLoading) {
@@ -3805,6 +5086,14 @@ fun SourceCodeViewerScreen(
     languageSetting: String,
     branch: String? = null
 ) {
+    if (isImageFile(file.name)) {
+        val imageUrl = file.downloadUrl ?: ""
+        if (imageUrl.isNotBlank()) {
+            ImageZoomScreen(imageUrl = imageUrl, onDismiss = onBack)
+        }
+        return
+    }
+
     val scope = rememberCoroutineScope()
     var text by remember { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(true) }
@@ -3819,7 +5108,7 @@ fun SourceCodeViewerScreen(
     BackHandler { onBack() }
 
     LaunchedEffect(Unit) {
-        if (!isImageFile(file.name) && !isVideoOrGifFile(file.name)) {
+        if (!isVideoOrGifFile(file.name)) {
             text = fetchFileContent(token, app.owner, app.name, file.path, app.platform, branch) ?: ""
         }
         isLoading = false
@@ -3869,19 +5158,8 @@ fun SourceCodeViewerScreen(
                     }
                 } else if (isImageFile(file.name)) {
                     val imageUrl = file.downloadUrl ?: ""
-                    var isImageLoading by remember { mutableStateOf(true) }
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        AsyncImage(
-                            model = imageUrl,
-                            contentDescription = null,
-                            modifier = Modifier.fillMaxSize().padding(16.dp),
-                            contentScale = ContentScale.Fit,
-                            onSuccess = { isImageLoading = false },
-                            onError = { isImageLoading = false }
-                        )
-                        if (isImageLoading) {
-                            CircularProgressIndicator(color = accentColor, modifier = Modifier.size(48.dp), strokeCap = StrokeCap.Round, trackColor = accentColor.copy(alpha = 0.2f))
-                        }
+                    if (imageUrl.isNotBlank()) {
+                        ImageZoomScreen(imageUrl = imageUrl, onDismiss = { onBack() })
                     }
                 } else {
                     Box(
@@ -4039,8 +5317,8 @@ private suspend fun updateGitHubProfile(token: String, newName: String, newBio: 
 
 private suspend fun updateCodebergProfile(token: String, newName: String, newBio: String): Boolean = withContext(Dispatchers.IO) {
     try {
-        val body = JSONObject().apply { put("full_name", newName); put("biography", newBio) }.toString().toRequestBody("application/json".toMediaType())
-        httpClient.newCall(Request.Builder().url("https://codeberg.org/api/v1/user").patch(body).addHeader("Authorization", "token $token").build()).execute().use { it.isSuccessful }
+        val body = JSONObject().apply { put("full_name", newName); put("description", newBio) }.toString().toRequestBody("application/json".toMediaType())
+        httpClient.newCall(Request.Builder().url("https://codeberg.org/api/v1/user/settings").patch(body).addHeader("Authorization", "token $token").addHeader("Accept", "application/json").build()).execute().use { it.isSuccessful }
     } catch (e: Exception) { false }
 }
 
@@ -4086,6 +5364,15 @@ private suspend fun searchCodeberg(query: String, token: String): List<OpenSourc
         }
     } catch (e: Exception) {}
     list
+}
+
+fun selectReleaseByChannel(releases: List<AppRelease>, releaseChannel: String): AppRelease? {
+    if (releases.isEmpty()) return null
+    return when (releaseChannel) {
+        "Stable" -> releases.firstOrNull { !it.isPreRelease } ?: releases.firstOrNull()
+        "Pre-Release" -> releases.firstOrNull { it.isPreRelease } ?: releases.firstOrNull()
+        else -> releases.firstOrNull()
+    }
 }
 
 fun selectBestAssetForDevice(assets: List<AppRelease>): AppRelease? {
@@ -4176,7 +5463,7 @@ private suspend fun fetchRepoStats(app: OpenSourceApp, token: String): RepoStats
     } catch (e: Exception) { null }
 }
 
-private suspend fun fetchGitHubReleases(owner: String, repo: String, token: String): List<AppRelease> = withContext(Dispatchers.IO) {
+internal suspend fun fetchGitHubReleases(owner: String, repo: String, token: String): List<AppRelease> = withContext(Dispatchers.IO) {
     val list = mutableListOf<AppRelease>()
     try {
         val req = Request.Builder().url("https://api.github.com/repos/$owner/$repo/releases?per_page=100")
@@ -4195,7 +5482,7 @@ private suspend fun fetchGitHubReleases(owner: String, repo: String, token: Stri
     list
 }
 
-private suspend fun fetchCodebergReleases(owner: String, repo: String, token: String): List<AppRelease> = withContext(Dispatchers.IO) {
+internal suspend fun fetchCodebergReleases(owner: String, repo: String, token: String): List<AppRelease> = withContext(Dispatchers.IO) {
     val list = mutableListOf<AppRelease>()
     try {
         val req = Request.Builder().url("https://codeberg.org/api/v1/repos/$owner/$repo/releases?limit=100")
@@ -4410,9 +5697,10 @@ private fun installApk(context: Context, file: File) {
     if (info != null) {
         val packageName = info.packageName
 
+        val autoAddApps = prefs.getBoolean("AUTO_ADD_INSTALLED_APPS", true)
         val fileName = file.name
         val parsed = parseApkFileName(fileName)
-        if (parsed.platform.isNotBlank() && parsed.owner.isNotBlank() && parsed.appName.isNotBlank()) {
+        if (autoAddApps && parsed.platform.isNotBlank() && parsed.owner.isNotBlank() && parsed.appName.isNotBlank()) {
             val metaMapping = prefs.getStringSet("INSTALLED_APPS_META", emptySet())?.toMutableSet() ?: mutableSetOf()
             metaMapping.removeAll { it.startsWith("$packageName|") }
             metaMapping.add("$packageName|${parsed.platform}|${parsed.owner}|${parsed.appName}")
@@ -4441,13 +5729,76 @@ private fun isApkValid(context: Context, file: File): Boolean {
 private val apkIconMemoryCache = android.util.LruCache<String, Drawable>(100)
 private val fullApkIconMemoryCache = android.util.LruCache<String, Drawable>(50)
 
+@Composable
+private fun rememberPersistentAvatarModel(context: Context, fileName: String): Any? {
+    val (url, key) = remember(fileName) {
+        val parts = fileName.removeSuffix(".apk").split("_")
+        val platform = parts.getOrNull(0)
+        val owner = parts.getOrNull(1) ?: ""
+        when (platform) {
+            "GitHub" -> if (owner.isNotBlank()) Pair("https://github.com/$owner.png", "github_avatar_$owner") else Pair(null, null)
+            "Codeberg" -> Pair("https://codeberg.org/assets/img/logo.png", "codeberg_logo")
+            else -> Pair(null, null)
+        }
+    }
+    if (url.isNullOrBlank() || key.isNullOrBlank()) return null
+
+    val localFile = remember(key) { getLocalCachedLogoFile(context, key) }
+    LaunchedEffect(url, key) {
+        withContext(Dispatchers.IO) {
+            ensureLogoCached(context, url, key)
+        }
+    }
+    return if (localFile.exists() && localFile.length() > 0L) localFile else url
+}
+
+private fun getLocalCachedLogoFile(context: Context, key: String): File {
+    val dir = File(context.filesDir, "platform_logos").apply { if (!exists()) mkdirs() }
+    val file = File(dir, "${key}.png")
+    if (!file.exists()) {
+        val oldCacheFile = File(File(context.cacheDir, "platform_logos"), "${key}.png")
+        if (oldCacheFile.exists()) {
+            try { oldCacheFile.copyTo(file, overwrite = true) } catch (e: Exception) { }
+        }
+    }
+    return file
+}
+
+private fun ensureLogoCached(context: Context, url: String, key: String) {
+    val file = getLocalCachedLogoFile(context, key)
+    if (!file.exists() || file.length() == 0L) {
+        try {
+            val req = Request.Builder().url(url).build()
+            httpClient.newCall(req).execute().use { resp ->
+                if (resp.isSuccessful) {
+                    resp.body?.byteStream()?.use { input ->
+                        val bitmap = android.graphics.BitmapFactory.decodeStream(input)
+                        if (bitmap != null) {
+                            java.io.FileOutputStream(file).use { out ->
+                                bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 90, out)
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (e: Exception) { }
+    }
+}
+
 private fun getFastCachedApkIcon(context: Context, file: File): Drawable? {
     if (!file.exists()) return null
     val cacheKey = "${file.name}_${file.lastModified()}"
     fullApkIconMemoryCache.get(cacheKey)?.let { return it }
     apkIconMemoryCache.get(cacheKey)?.let { return it }
 
-    val cacheFile = File(File(context.cacheDir, "apk_icons"), "${cacheKey}.png")
+    val persistentDir = File(context.filesDir, "apk_icons").apply { if (!exists()) mkdirs() }
+    val cacheFile = File(persistentDir, "${cacheKey}.png")
+    if (!cacheFile.exists()) {
+        val oldCacheFile = File(File(context.cacheDir, "apk_icons"), "${cacheKey}.png")
+        if (oldCacheFile.exists()) {
+            try { oldCacheFile.copyTo(cacheFile, overwrite = true) } catch (e: Exception) { }
+        }
+    }
     if (cacheFile.exists()) {
         try {
             val bitmap = android.graphics.BitmapFactory.decodeFile(cacheFile.absolutePath)
@@ -4474,8 +5825,14 @@ private fun getFullApkIcon(context: Context, file: File): Drawable? {
             it.publicSourceDir = file.absolutePath
             val rawDrawable = it.loadIcon(pm)
             if (rawDrawable != null) {
-                val cacheDir = File(context.cacheDir, "apk_icons").apply { if (!exists()) mkdirs() }
+                val cacheDir = File(context.filesDir, "apk_icons").apply { if (!exists()) mkdirs() }
                 val cacheFile = File(cacheDir, "${cacheKey}.png")
+                if (!cacheFile.exists()) {
+                    val oldCacheFile = File(File(context.cacheDir, "apk_icons"), "${cacheKey}.png")
+                    if (oldCacheFile.exists()) {
+                        try { oldCacheFile.copyTo(cacheFile, overwrite = true) } catch (e: Exception) { }
+                    }
+                }
                 if (!cacheFile.exists()) {
                     try {
                         val width = 192
@@ -4488,7 +5845,7 @@ private fun getFullApkIcon(context: Context, file: File): Drawable? {
                         java.io.FileOutputStream(cacheFile).use { out ->
                             bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 85, out)
                         }
-                    } catch (e: Exception) { /* ignore write failure */ }
+                    } catch (e: Exception) { }
                 }
 
                 fullApkIconMemoryCache.put(cacheKey, rawDrawable)
@@ -5091,29 +6448,6 @@ private fun parseMarkdownSegments(rawText: String): List<MarkdownSegment> {
 @Composable
 fun MarkdownBody(text: String, languageSetting: String, modifier: Modifier = Modifier) {
     val uriHandler = LocalUriHandler.current
-    var pendingUri by remember { mutableStateOf<String?>(null) }
-
-    if (pendingUri != null) {
-        AlertDialog(
-            onDismissRequest = { pendingUri = null },
-            title = { Text(t("open_browser_title", languageSetting)) },
-            text = { Text(t("open_browser_message", languageSetting)) },
-            confirmButton = {
-                Button(onClick = {
-                    try { uriHandler.openUri(pendingUri!!) } catch (e: Exception) {}
-                    pendingUri = null
-                }) {
-                    Text(t("proceed", languageSetting))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingUri = null }) {
-                    Text(t("cancel", languageSetting))
-                }
-            }
-        )
-    }
-
     val segments = remember(text) { parseMarkdownSegments(text) }
 
     Column(modifier = modifier) {
@@ -5127,7 +6461,7 @@ fun MarkdownBody(text: String, languageSetting: String, modifier: Modifier = Mod
                         ),
                         linkColor = MaterialTheme.colorScheme.primary,
                         onLinkClicked = { url ->
-                            pendingUri = url
+                            try { uriHandler.openUri(url) } catch (e: Exception) {}
                         }
                     )
                 }
@@ -5455,9 +6789,24 @@ fun CreateIssueDialog(app: OpenSourceApp, token: String, languageSetting: String
                     }
                 }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { photoPicker.launch("image/*") }) { Icon(Icons.Default.AddPhotoAlternate, null, tint = MaterialTheme.colorScheme.primary) }
-                    Text(t("upload_image", languageSetting), style = MaterialTheme.typography.labelMedium)
+                Button(
+                    onClick = { photoPicker.launch("image/*") },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    ),
+                    shape = RoundedCornerShape(20.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(top = 4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.AddPhotoAlternate,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(t("upload_image", languageSetting), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
             }
         },
@@ -5738,7 +7087,89 @@ private suspend fun uploadFileToPlatform(token: String, owner: String, repo: Str
             if (branch != null) put("branch", branch)
         }
         val body = bodyObj.toString().toRequestBody("application/json".toMediaType())
-        httpClient.newCall(Request.Builder().url(url).put(body).addHeader("Authorization", authHeader).build()).execute().use { it.isSuccessful }
+        val reqBuilder = Request.Builder().url(url).addHeader("Authorization", authHeader)
+        if (platform == "GitHub") {
+            reqBuilder.put(body)
+        } else {
+            reqBuilder.post(body)
+        }
+        val resp = httpClient.newCall(reqBuilder.build()).execute()
+        if (!resp.isSuccessful && platform != "GitHub") {
+            resp.close()
+            httpClient.newCall(Request.Builder().url(url).put(body).addHeader("Authorization", authHeader).build()).execute().use { it.isSuccessful }
+        } else {
+            resp.isSuccessful.also { resp.close() }
+        }
+    } catch (e: Exception) { false }
+}
+
+private suspend fun deleteFileFromPlatform(token: String, owner: String, repo: String, platform: String, path: String, sha: String, branch: String?, languageSetting: String): Boolean = withContext(Dispatchers.IO) {
+    try {
+        val authHeader = if (platform == "GitHub") "Bearer $token" else "token $token"
+        val url = if (platform == "GitHub") "https://api.github.com/repos/$owner/$repo/contents/$path" else "https://codeberg.org/api/v1/repos/$owner/$repo/contents/$path"
+        var actualSha = sha
+        if (actualSha.isBlank()) {
+            var fetchUrl = url
+            if (branch != null) fetchUrl += "?ref=$branch"
+            val resp = httpClient.newCall(Request.Builder().url(fetchUrl).addHeader("Authorization", authHeader).build()).execute()
+            if (resp.isSuccessful) {
+                val json = JSONObject(resp.body?.string() ?: "")
+                actualSha = json.optString("sha", "")
+            }
+        }
+        val bodyObj = JSONObject().apply {
+            put("message", if (languageSetting == "de") "Datei löschen via App" else "Delete file via app")
+            put("sha", actualSha)
+            if (branch != null) put("branch", branch)
+        }
+        val req = Request.Builder().url(url).delete(bodyObj.toString().toRequestBody("application/json".toMediaType())).addHeader("Authorization", authHeader).build()
+        httpClient.newCall(req).execute().use { it.isSuccessful }
+    } catch (e: Exception) { false }
+}
+
+private suspend fun deleteFolderFromPlatform(token: String, owner: String, repo: String, platform: String, path: String, branch: String?, languageSetting: String): Boolean = withContext(Dispatchers.IO) {
+    try {
+        val items = fetchFilesFromPlatform(token, owner, repo, platform, path, branch)
+        var allSuccess = true
+        for (item in items) {
+            if (item.type == "dir") {
+                val subSuccess = deleteFolderFromPlatform(token, owner, repo, platform, item.path, branch, languageSetting)
+                if (!subSuccess) allSuccess = false
+            } else {
+                val fileSuccess = deleteFileFromPlatform(token, owner, repo, platform, item.path, item.sha, branch, languageSetting)
+                if (!fileSuccess) allSuccess = false
+            }
+        }
+        allSuccess
+    } catch (e: Exception) { false }
+}
+
+private suspend fun renameFileFromPlatform(token: String, owner: String, repo: String, platform: String, oldPath: String, sha: String, newPath: String, branch: String?, languageSetting: String): Boolean = withContext(Dispatchers.IO) {
+    try {
+        val content = fetchFileContent(token, owner, repo, oldPath, platform, branch) ?: return@withContext false
+        val base64Content = Base64.encodeToString(content.toByteArray(), Base64.NO_WRAP)
+        val uploaded = uploadFileToPlatform(token, owner, repo, newPath, base64Content, platform, languageSetting, branch)
+        if (!uploaded) return@withContext false
+        deleteFileFromPlatform(token, owner, repo, platform, oldPath, sha, branch, languageSetting)
+    } catch (e: Exception) { false }
+}
+
+private suspend fun renameFolderFromPlatform(token: String, owner: String, repo: String, platform: String, oldFolderPath: String, newFolderPath: String, branch: String?, languageSetting: String): Boolean = withContext(Dispatchers.IO) {
+    try {
+        val items = fetchFilesFromPlatform(token, owner, repo, platform, oldFolderPath, branch)
+        var allSuccess = true
+        for (item in items) {
+            val subName = item.path.substringAfter("$oldFolderPath/")
+            val targetPath = "$newFolderPath/$subName"
+            if (item.type == "dir") {
+                val subSuccess = renameFolderFromPlatform(token, owner, repo, platform, item.path, targetPath, branch, languageSetting)
+                if (!subSuccess) allSuccess = false
+            } else {
+                val fileSuccess = renameFileFromPlatform(token, owner, repo, platform, item.path, item.sha, targetPath, branch, languageSetting)
+                if (!fileSuccess) allSuccess = false
+            }
+        }
+        allSuccess
     } catch (e: Exception) { false }
 }
 
@@ -5746,6 +7177,13 @@ private suspend fun createGitHubRepo(token: String, name: String, desc: String, 
     try {
         val body = JSONObject().apply { put("name", name); put("description", desc); put("private", priv); put("auto_init", true) }.toString().toRequestBody("application/json".toMediaType())
         httpClient.newCall(Request.Builder().url("https://api.github.com/user/repos").post(body).addHeader("Authorization", "Bearer $token").build()).execute().use { it.isSuccessful }
+    } catch (e: Exception) { false }
+}
+
+private suspend fun createCodebergRepo(token: String, name: String, desc: String, priv: Boolean): Boolean = withContext(Dispatchers.IO) {
+    try {
+        val body = JSONObject().apply { put("name", name); put("description", desc); put("private", priv); put("auto_init", true) }.toString().toRequestBody("application/json".toMediaType())
+        httpClient.newCall(Request.Builder().url("https://codeberg.org/api/v1/user/repos").post(body).addHeader("Authorization", "token $token").build()).execute().use { it.isSuccessful }
     } catch (e: Exception) { false }
 }
 
@@ -5805,8 +7243,7 @@ fun ReleasesManagementScreen(repo: SimpleRepo, token: String, platform: String, 
                         Text(t("releases", languageSetting), fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
                     }
                 },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) } },
-                actions = { IconButton(onClick = { refresh() }) { Icon(Icons.Default.Refresh, null) } }
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) } }
             )
         },
         floatingActionButton = {
@@ -5815,8 +7252,7 @@ fun ReleasesManagementScreen(repo: SimpleRepo, token: String, platform: String, 
                     newTagName = ""
                     newReleaseTitle = ""
                     showCreateDialog = true
-                },
-                containerColor = MaterialTheme.colorScheme.primary
+                }
             ) {
                 Icon(Icons.Default.Add, contentDescription = null)
             }
@@ -6539,7 +7975,7 @@ private suspend fun checkAppUpdate(isCurrentPreRelease: Boolean): AppRelease? = 
     } catch (e: Exception) { null }
 }
 
-private fun isNewerVersion(current: String, latest: String): Boolean {
+internal fun isNewerVersion(current: String, latest: String): Boolean {
     fun parse(v: String): Pair<List<Int>, String> {
         val clean = v.trim().lowercase().removePrefix("v")
         val parts = clean.split("-")
@@ -6608,7 +8044,7 @@ fun DeviceAppPicker(
         }
     }
 
-    LaunchedEffect(searchQuery) {
+    LaunchedEffect(searchQuery, installedApps) {
         filteredApps = if (searchQuery.isBlank()) {
             installedApps
         } else {
@@ -6645,10 +8081,16 @@ fun DeviceAppPicker(
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        label = { Text(t("search_hint", languageSetting)) },
+                        placeholder = { Text(t("search_hint", languageSetting)) },
                         modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(28.dp),
                         singleLine = true,
-                        leadingIcon = { Icon(Icons.Default.Search, null) }
+                        colors = OutlinedTextFieldDefaults.colors(
+                            unfocusedBorderColor = Color.Transparent,
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
+                        )
                     )
                     Spacer(Modifier.height(8.dp))
                     if (isLoading) {
@@ -6846,32 +8288,21 @@ fun LinkRepoDialog(
                         IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, null) }
                     }
                     Spacer(Modifier.height(2.dp))
-                    if (preSelectedAppName != null) {
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = searchQuery,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    } else {
+                    if (preSelectedAppName == null) {
                         OutlinedTextField(
                             value = searchQuery,
                             onValueChange = { searchQuery = it },
-                            label = { Text(t("search_repos_to_link", languageSetting)) },
+                            placeholder = { Text(t("search_repos_to_link", languageSetting)) },
                             modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(28.dp),
                             singleLine = true,
-                            trailingIcon = { IconButton(onClick = { performSearch() }) { Icon(Icons.Default.Search, null) } }
+                            trailingIcon = { IconButton(onClick = { performSearch() }) { Icon(Icons.Default.Search, null) } },
+                            colors = OutlinedTextFieldDefaults.colors(
+                                unfocusedBorderColor = Color.Transparent,
+                                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
+                            )
                         )
                     }
                     Spacer(Modifier.height(8.dp))
@@ -6965,8 +8396,12 @@ fun LinkAppDialog(
         }
     }
 
-    LaunchedEffect(searchQuery) {
-        filteredApps = installedApps.filter { it.label.contains(searchQuery, ignoreCase = true) || it.packageName.contains(searchQuery, ignoreCase = true) }
+    LaunchedEffect(searchQuery, installedApps) {
+        filteredApps = if (searchQuery.isBlank()) {
+            installedApps
+        } else {
+            installedApps.filter { it.label.contains(searchQuery, ignoreCase = true) || it.packageName.contains(searchQuery, ignoreCase = true) }
+        }
     }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -6987,10 +8422,16 @@ fun LinkAppDialog(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    label = { Text(t("search_apps_hint", languageSetting)) },
+                    placeholder = { Text(t("search_apps_hint", languageSetting)) },
                     modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(28.dp),
                     singleLine = true,
-                    leadingIcon = { Icon(Icons.Default.Search, null) }
+                    colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedBorderColor = Color.Transparent,
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
                 )
                 Spacer(Modifier.height(8.dp))
                 if (isLoading) {

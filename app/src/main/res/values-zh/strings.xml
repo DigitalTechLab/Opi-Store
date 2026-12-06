@@ -1,0 +1,307 @@
+<resources>
+    <string name="app_name">Opi Store</string>
+    <string name="tab_search">搜索</string>
+    <string name="tab_apk_manager">APK 管理器</string>
+    <string name="tab_account">账户</string>
+    <string name="tab_settings">设置</string>
+
+    <string name="search_title">🚀 Opi Store</string>
+    <string name="search_hint">搜索...</string>
+    <string name="status_loading_repo">正在从链接加载仓库...</string>
+    <string name="status_no_apks">该项目没有 Android APK。</string>
+    <string name="status_no_project">未找到匹配的项目。</string>
+    <string name="status_searching">正在搜索并筛选 APK...</string>
+    <string name="status_no_apps_found">未找到带有 APK 的 Android 应用。</string>
+    <string name="status_error">发生错误。</string>
+
+    <string name="by">来自</string>
+    <string name="followers">关注者</string>
+    <string name="description">描述</string>
+    <string name="no_releases">未找到该项目的 APK 发布版本。</string>
+    <string name="stable_release">稳定版发布</string>
+    <string name="pre_release">预发布</string>
+    <string name="downloading">正在下载...</string>
+    <string name="download_apk">下载 APK</string>
+    <string name="already_downloaded">已下载（安装）</string>
+    <string name="select_version">选择版本</string>
+    <string name="select_asset">选择文件</string>
+    <string name="stable_build">稳定构建</string>
+    <string name="beta_experimental">Beta / 实验性</string>
+
+    <string name="apk_manager_title">📦 APK 管理器</string>
+    <string name="apk_manager_subtitle">点击应用进行管理。</string>
+    <string name="no_apks_downloaded">尚未下载任何 APK。</string>
+    <string name="install">安装</string>
+    <string name="repair">修复</string>
+    <string name="apk_corrupted">APK 不完整或已损坏！</string>
+    <string name="repairing">正在修复...</string>
+    <string name="delete_apk">删除 APK 文件</string>
+
+    <string name="issues">Issues</string>
+    <string name="open">开启</string>
+    <string name="closed">已关闭</string>
+    <string name="no_issues">未找到 Issues。</string>
+    <string name="new_issue">新建 Issue</string>
+    <string name="title">标题</string>
+    <string name="body">内容</string>
+    <string name="post">发布</string>
+    <string name="comments">评论</string>
+    <string name="write_comment">写下评论...</string>
+
+    <string name="settings_title">⚙️ 设置</string>
+    <string name="design">设计</string>
+    <string name="language">语言</string>
+    <string name="select_design">选择设计</string>
+    <string name="select_language">选择语言</string>
+    <string name="theme_system">系统</string>
+    <string name="theme_light">浅色</string>
+    <string name="theme_dark">深色</string>
+
+    <string name="profile_edit_title">编辑个人资料</string>
+    <string name="display_name">显示名称</string>
+    <string name="bio">个人简介</string>
+    <string name="save">保存</string>
+    <string name="cancel">取消</string>
+    <string name="tap_to_edit">点击名称/简介进行编辑</string>
+    <string name="change_token">更改令牌</string>
+    <string name="my_repositories">我的仓库</string>
+    <string name="my_repository_editor">我的仓库编辑器</string>
+    <string name="starred">已标星</string>
+    <string name="login_title">登录</string>
+    <string name="personal_access_token">个人访问令牌</string>
+
+    <string name="search_apps_hint">搜索应用...</string>
+    <string name="no_apps">没有应用。</string>
+    <string name="delete">删除</string>
+    <string name="rename">重命名</string>
+    <string name="rename_project_title">重命名项目</string>
+    <string name="new_name">新名称</string>
+    <string name="new_github_project">新建 GitHub 项目</string>
+    <string name="project_name">项目名称</string>
+    <string name="private_repository">私有仓库</string>
+    <string name="create">创建</string>
+
+    <string name="delete_project_title">🗑️ 删除项目？</string>
+    <string name="delete_project_confirm">您确定要永久删除该仓库吗？此操作无法撤销！</string>
+    <string name="delete_issue_title">删除 Issue？</string>
+    <string name="delete_issue_confirm">您确定要删除此 Issue 吗？</string>
+    <string name="delete_comment_title">删除评论？</string>
+    <string name="delete_comment_confirm">您确定要删除此评论吗？</string>
+    <string name="yes_delete">是的，删除</string>
+
+    <string name="uploaded">已上传！</string>
+    <string name="upload_image">上传图片</string>
+    <string name="edit_via_app">通过应用编辑</string>
+    <string name="upload_via_app">通过应用上传</string>
+    <string name="mb_loaded">MB 已加载</string>
+    <string name="stable_releases_header">稳定版本</string>
+    <string name="pre_releases_header">预发布版本</string>
+    <string name="changelog">更新日志</string>
+    <string name="tutorial">教程</string>
+    <string name="repo_private">私有</string>
+    <string name="repo_public">公开</string>
+
+    <string name="github_tutorial_title">GitHub 令牌教程</string>
+    <string name="github_tutorial_step1">1. 打开此链接：https://github.com/settings/tokens</string>
+    <string name="github_tutorial_step2">2. 登录（或创建账户）。</string>
+    <string name="github_tutorial_step3">3. 点击“生成新令牌”并选择“经典”。</string>
+    <string name="github_tutorial_step4">4. 给令牌命名。</string>
+    <string name="github_tutorial_step5">5. 勾选所有权限范围。</string>
+    <string name="github_tutorial_step6">6. 对于“过期时间”，选择“不过期”。</string>
+    <string name="github_tutorial_step7">7. 点击底部的“生成令牌”。</string>
+    <string name="github_tutorial_step8">8. 复制令牌并将其粘贴到应用中。</string>
+
+    <string name="codeberg_tutorial_title">Codeberg 令牌教程</string>
+    <string name="codeberg_tutorial_step1">1. 打开此链接：https://codeberg.org/user/settings/applications</string>
+    <string name="codeberg_tutorial_step2">2. 登录（或创建账户）。</string>
+    <string name="codeberg_tutorial_step3">3. 在“访问令牌”下，点击“新访问令牌”。</string>
+    <string name="codeberg_tutorial_step4">4. 给令牌命名。</string>
+    <string name="codeberg_tutorial_step5">5. 对于“仓库和组织访问”，选择“全部（公开、私有、受限）”。</string>
+    <string name="codeberg_tutorial_step6">6. 对于所有权限，选择“读取和写入”。</string>
+    <string name="codeberg_tutorial_step7">7. 点击“生成令牌”。</string>
+    <string name="codeberg_tutorial_step8">8. 复制令牌并将其粘贴到应用中。</string>
+
+    <string name="version">版本</string>
+    <string name="updates">更新</string>
+    <string name="update_available">有可用更新</string>
+    <string name="update_now">立即更新</string>
+    <string name="current_version">当前版本</string>
+    <string name="new_version">新版本</string>
+    <string name="download_complete">下载完成</string>
+    <string name="automatic_updates">应用商店更新</string>
+    <string name="on">开启</string>
+    <string name="off">关闭</string>
+    <string name="later">稍后提醒</string>
+    <string name="changelog_title">更新内容</string>
+
+    <string name="repo_stats">仓库统计</string>
+    <string name="stars">标星</string>
+    <string name="forks">派生 (Forks)</string>
+    <string name="watchers">关注者</string>
+    <string name="created_at">创建于</string>
+    <string name="total_downloads">总下载量</string>
+    <string name="downloads_per_version">按版本下载量</string>
+
+    <string name="pull_requests">合并请求</string>
+    <string name="select_action">选择操作</string>
+    <string name="editor">编辑器</string>
+    <string name="merge">合并</string>
+    <string name="merge_confirm">您确定要合并此合并请求 (Pull Request) 吗？更改将被应用到代码中。</string>
+    <string name="yes_merge">是的，合并</string>
+    <string name="no_pull_requests">未找到合并请求。</string>
+    <string name="merged">已合并</string>
+
+    <string name="category_appearance">外观</string>
+    <string name="category_system">系统</string>
+    <string name="category_updates">更新</string>
+    <string name="auto_delete_apk">自动删除 APK</string>
+    <string name="auto_add_apps">将安装添加到应用</string>
+    <string name="loading_profile">正在加载个人资料...</string>
+    <string name="searching_updates">正在检查更新...</string>
+    <string name="no_update_found">未发现更新。</string>
+    <string name="update_available_msg">有可用更新！</string>
+    <string name="update_button">立即更新</string>
+    <string name="source_code">源代码</string>
+    <string name="no_access">无权访问此文件。</string>
+
+    <string name="releases">发布版本</string>
+    <string name="edit_release">编辑发布</string>
+    <string name="assets">文件</string>
+    <string name="add_asset">添加文件</string>
+    <string name="tag_name">标签名称</string>
+    <string name="release_title">发布标题</string>
+    <string name="delete_release">删除发布</string>
+    <string name="delete_release_confirm">您确定要删除此发布版本吗？</string>
+    <string name="edit_changelog">编辑描述</string>
+    <string name="select_tag">选择标签</string>
+
+    <string name="accent_color">强调色</string>
+    <string name="accent_blue">蓝色</string>
+    <string name="accent_green">绿色</string>
+    <string name="accent_red">红色</string>
+    <string name="accent_standard">标准</string>
+    <string name="accent_material3">Material3</string>
+
+    <string name="tab_apks">APK</string>
+    <string name="tab_apps">应用</string>
+    <string name="open_app">打开</string>
+    <string name="uninstall">卸载</string>
+    <string name="update_notice">有可用更新！</string>
+    <string name="import_app_title">导入应用</string>
+    <string name="import_from_device">从设备导入</string>
+    <string name="import_from_repo">从仓库导入</string>
+    <string name="select_app_to_link">选择要关联的应用</string>
+    <string name="link_with_repo">与仓库关联</string>
+    <string name="app_imported_success">应用导入成功！</string>
+    <string name="search_repos_to_link">搜索仓库...</string>
+
+    <string name="verifying">正在验证...</string>
+    <string name="checking_version">正在检查版本：%1$s</string>
+    <string name="version_mismatch">错误：未找到版本 %1$s 的发布。</string>
+    <string name="no_apk_found">此发布中未找到 APK。</string>
+    <string name="package_mismatch">包名不匹配！</string>
+
+    <string name="open_browser_title">打开链接？</string>
+    <string name="open_browser_message">此链接将在 Web 浏览器中打开。是否继续？</string>
+    <string name="proceed">继续</string>
+    <string name="system_app">系统</string>
+    <string name="user_app">用户</string>
+
+    <string name="versions_available">个可用版本</string>
+    <string name="close">关闭</string>
+    <string name="versions_count">版本</string>
+    <string name="create_new_release">创建新发布</string>
+    <string name="create_tag_prompt">创建标签...</string>
+    <string name="staged_uploads">待上传列表</string>
+    <string name="create_new_tag">创建新标签</string>
+    <string name="enter_tag_name">请输入新标签的名称：</string>
+    <string name="finishing">正在完成...</string>
+
+    <!-- Navigation Strings -->
+    <string name="nav_search">搜索</string>
+    <string name="nav_manager">APK 管理器</string>
+    <string name="nav_account">账户</string>
+    <string name="nav_settings">设置</string>
+
+    <string name="search_loading">正在搜索并筛选 APK...</string>
+    <string name="search_no_results">未找到带有 APK 的 Android 应用。</string>
+    <string name="search_loading_link">正在从链接加载仓库...</string>
+    <string name="search_no_apk">该项目没有 Android APK。</string>
+    <string name="search_no_project">未找到匹配的项目。</string>
+    <string name="search_error">发生错误。</string>
+
+    <string name="detail_description">描述</string>
+    <string name="detail_already_downloaded">已下载（安装）</string>
+    <string name="detail_download">下载 APK</string>
+    <string name="detail_loading">正在加载...</string>
+    <string name="detail_no_releases">未找到该项目的 APK 发布版本。</string>
+
+    <string name="manager_title">📦 APK 管理器</string>
+    <string name="manager_subtitle">点击应用进行管理。</string>
+    <string name="manager_empty">尚未下载任何 APK。</string>
+    <string name="manager_install">安装</string>
+    <string name="manager_delete">删除 APK 文件</string>
+
+    <string name="account_edit_profile">编辑 %1$s 个人资料</string>
+    <string name="account_display_name">显示名称</string>
+    <string name="account_bio">个人简介</string>
+    <string name="account_save">保存</string>
+    <string name="account_cancel">取消</string>
+    <string name="account_change_token">更改令牌</string>
+    <string name="account_my_repos">您的仓库</string>
+    <string name="account_starred">已标星</string>
+    <string name="account_login_title">%1$s 登录</string>
+    <string name="account_token_hint">个人访问令牌</string>
+    <string name="account_edit_hint">✏️ 点击进行编辑</string>
+
+    <string name="settings_theme">主题</string>
+    <string name="settings_system">系统</string>
+    <string name="settings_light">浅色</string>
+    <string name="settings_dark">深色</string>
+
+    <string name="release_channel">Release Channel</string>
+    <string name="channel_newest">最新</string>
+    <string name="channel_stable">稳定版</string>
+    <string name="channel_prerelease">预发布版</string>
+
+    <string name="projects_title_user">%1$s 的项目</string>
+    <string name="projects_apps_user">%1$s 的应用</string>
+    <string name="projects_my_title">您的项目</string>
+    <string name="projects_delete_title">🗑️ 删除项目？</string>
+    <string name="projects_delete_msg">您确定要永久删除 \'%1$s\' 吗？此操作无法撤销！</string>
+    <string name="projects_new_title">新建 GitHub 项目</string>
+    <string name="projects_new_name">项目名称</string>
+    <string name="projects_new_desc">描述</string>
+    <string name="projects_new_private">私有仓库</string>
+    <string name="projects_new_create">创建</string>
+
+    <string name="editor_save_success">已上传！</string>
+    <string name="editor_loading">正在加载...</string>
+    <string name="editor_msg_edit">通过应用编辑</string>
+    <string name="editor_msg_upload">通过应用上传</string>
+
+    <string name="common_back">返回</string>
+    <string name="common_delete">删除</string>
+    <string name="common_refresh">刷新</string>
+    <string name="common_ok">确定</string>
+
+    <string name="update_notification">应用更新通知</string>
+    <string name="update_notification_interval">应用更新通知</string>
+    <string name="app_store_update_notification">应用商店更新通知</string>
+    <string name="interval_off">关闭</string>
+    <string name="interval_1min">1 分钟</string>
+    <string name="interval_3min">3 分钟</string>
+    <string name="interval_5min">5 分钟</string>
+    <string name="setup_title">通知设置</string>
+    <string name="setup_step1_title">1. 允许通知</string>
+    <string name="setup_step1_btn">允许</string>
+    <string name="setup_step1_done">已允许</string>
+    <string name="setup_step2_title">2. 关闭后台限制</string>
+    <string name="setup_step2_btn">允许</string>
+    <string name="setup_step2_done">不受限制</string>
+    <string name="setup_btn_manage">管理</string>
+    <string name="setup_confirm">完成</string>
+    <string name="notification_single_update">%1$s 有可用更新</string>
+    <string name="notification_multiple_updates">有可用更新</string>
+    <string name="notification_store_update">应用商店有可用更新</string>
+</resources>
